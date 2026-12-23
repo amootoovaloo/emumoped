@@ -2,7 +2,8 @@
 
     uv run --extra kids python -m examples.kids450.emulate      # first: the emulator
     uv run --extra kids python -m examples.kids450.compress     # then: the compression
-    uv run --extra kids python -m examples.kids450.sample
+    uv run --extra kids python -m examples.kids450.sample                  # both chains
+    uv run --extra kids python -m examples.kids450.sample emulator_mean    # or only some
     uv run --extra kids python -m examples.kids450.importance   # then: the check with CLASS
 
 The compressed likelihood is the same in the two; the EE band powers come from the
@@ -71,32 +72,32 @@ def read_chains() -> dict[str, Chain]:
     return {n: Chain.read(runs / f"{n}.npz") for n in chain_names if (runs / f"{n}.npz").exists()}
 
 
-def main() -> int:
-    """Run the two chains of the emulator and print their means and standard deviations."""
+def main(names: list[str]) -> int:
+    """Run the chains of the emulator (both, or those named) and print their means and standard deviations."""
     enable_logging(everything=True, file=config.paths.log_file("kids450.sample"))
     s, runs = config.kids, config.paths.kids_runs
     model = KiDSModel.read(config.paths.kids_data, config.kids.theory)
     compression = Compression.read(runs / "compression.npz")
     emulator = Emulator.read(runs / "emulator.npz")
+    unknown = set(names) - set(emulator_chains)
+    if unknown:
+        raise SystemExit(f"unknown chains {sorted(unknown)}: choose among {list(emulator_chains)}")
     chains = {}
     for name, posterior in emulator_posteriors(model, compression, emulator, Prior(s.prior)).items():
+        if names and name not in names:
+            continue
         start = compression.fiducial  # the median of the posterior of the band powers
         chain = sample(posterior, start=start, settings=s.sampler, checkpoint=runs / f"{name}.checkpoint.npz")
         chain.save(runs / f"{name}.npz")
         chains[name] = chain
         log.info("wrote %s; examples.kids450.plot draws the chains written so far", runs / f"{name}.npz")
 
-    mean, marginal = chains["emulator_mean"], chains["emulator_marginal"]
-    rows = []
-    for i, p in enumerate(s.names):
-        shift = (mean.mean()[i] - marginal.mean()[i]) / marginal.std()[i]
-        rows.append([p, f"{marginal.mean()[i]:.4f} ± {marginal.std()[i]:.4f}",
-                     f"{mean.mean()[i]:.4f} ± {mean.std()[i]:.4f}  ({shift:+.2f}σ)",
-                     f"{marginal.info['gelman_rubin'][p]:.4f}"])  # fmt: skip
-    console.print(table("Mean ± standard deviation",
-                        ["parameter", "emulator, marginalised", "emulator, mean (shift)", "R-hat"], rows))  # fmt: skip
+    for name, chain in chains.items():
+        rows = [[p, f"{chain.mean()[i]:.4f}", f"{chain.std()[i]:.4f}", f"{chain.info['gelman_rubin'][p]:.4f}"]
+                for i, p in enumerate(s.names)]  # fmt: skip
+        console.print(table(chain.label, ["parameter", "mean", "std", "R-hat"], rows))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

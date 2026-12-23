@@ -185,14 +185,14 @@ def sample(
     The progress (step, acceptance, time left) is logged ``settings.progress_lines``
     times. With a ``checkpoint`` file and ``settings.save_every`` steps, the chain so
     far is written there as it runs; if the file exists, from a run with the same
-    walkers, start and seed, the run resumes from it, and gives the same chain as a
+    walkers, start, seed and moves, the run resumes from it, and gives the same chain as a
     run that never stopped. The file is removed at the end.
 
     Args:
         posterior: A `Posterior`, or a function of points of shape ``(n, p)`` returning
             their log-posterior.
         start: The centre of the ball the walkers start in, usually the best fit.
-        settings: Steps, walkers, burn-in, spread, seed, progress and checkpoints.
+        settings: Steps, walkers, burn-in, spread, seed, progress, checkpoints and moves.
         names: Names of the parameters (taken from the prior of a `Posterior`).
         scale: Scale of each parameter for the starting ball (from the prior of a
             `Posterior`; 1 otherwise).
@@ -219,11 +219,12 @@ def sample(
     walkers = settings.walkers or 4 * len(start)
     rng = np.random.default_rng(settings.seed)
     begin = start + settings.spread * scale * rng.standard_normal((walkers, len(start)))
-    sampler = emcee.EnsembleSampler(walkers, len(start), log_prob, vectorize=True)
+    sampler = emcee.EnsembleSampler(walkers, len(start), log_prob, vectorize=True, moves=_moves(settings.moves))
     sampler.random_state = np.random.RandomState(settings.seed).get_state()  # reproducible moves
     state: emcee.State | np.ndarray = begin
     path = Path(checkpoint) if checkpoint is not None else None
-    done = _Done.read(path, begin, settings.seed) if path and path.exists() else _Done.empty(walkers, len(start))
+    run = f"seed {settings.seed}, {settings.moves} moves"  # a checkpoint resumes only the same run
+    done = _Done.read(path, begin, run) if path and path.exists() else _Done.empty(walkers, len(start))
     if done.steps:
         state = emcee.State(done.chain[-1], log_prob=done.log_prob[-1], random_state=done.random_state)
         log.info("resuming %s from step %d of %d (%s)", label or "the posterior", done.steps, settings.steps, path)
@@ -233,7 +234,7 @@ def sample(
     t0 = time.perf_counter()
     for i, _ in enumerate(sampler.sample(state, iterations=remaining, progress=progress), start=done.steps + 1):
         if path is not None and settings.save_every and i % settings.save_every == 0 and i < settings.steps:
-            done.then(sampler, time.perf_counter() - t0).save(path, begin, settings.seed)
+            done.then(sampler, time.perf_counter() - t0).save(path, begin, run)
         if every and i % every == 0:
             elapsed = time.perf_counter() - t0
             left = elapsed / (i - done.steps) * (settings.steps - i) if i > done.steps else 0.0
@@ -280,25 +281,33 @@ class _Done:
         accepted = self.accepted + sampler.backend.accepted
         return _Done(chain, log_prob, accepted, self.seconds + seconds, sampler.random_state)
 
-    def save(self, path: Path, begin: np.ndarray, seed: int) -> None:
-        """Write the steps, with the start and seed they came from."""
+    def save(self, path: Path, begin: np.ndarray, run: str) -> None:
+        """Write the steps, with the start and the run (seed and moves) they came from."""
         assert self.random_state is not None, "a checkpoint is written after some steps"
         _, keys, position, has_gauss, gauss = self.random_state
         partial = path.with_name(path.stem + ".partial.npz")
         np.savez(partial, chain=self.chain, log_prob=self.log_prob, accepted=self.accepted, seconds=self.seconds,
-                 begin=begin, seed=seed, keys=keys, position=position, has_gauss=has_gauss, gauss=gauss)  # fmt: skip
+                 begin=begin, run=run, keys=keys, position=position, has_gauss=has_gauss, gauss=gauss)  # fmt: skip
         partial.replace(path)  # a run stopped while writing keeps the previous checkpoint
         log.info("checkpoint at step %d: %s", self.steps, path)
 
     @classmethod
-    def read(cls, path: Path, begin: np.ndarray, seed: int) -> "_Done":
-        """The steps in ``path``, if they are from a run with the same start, walkers and seed; none otherwise."""
+    def read(cls, path: Path, begin: np.ndarray, run: str) -> "_Done":
+        """The steps in ``path``, if from a run with the same start, walkers, seed and moves; none otherwise."""
         with np.load(path) as f:
-            if f["begin"].shape != begin.shape or not np.array_equal(f["begin"], begin) or int(f["seed"]) != seed:
-                log.warning("%s is from another run (start, walkers or seed differ): starting again", path)
+            same = f["begin"].shape == begin.shape and np.array_equal(f["begin"], begin) and str(f["run"]) == run
+            if not same:
+                log.warning("%s is from another run (start, walkers, seed or moves differ): starting again", path)
                 return cls.empty(*begin.shape)
             state = ("MT19937", f["keys"], int(f["position"]), int(f["has_gauss"]), float(f["gauss"]))
             return cls(f["chain"], f["log_prob"], f["accepted"], float(f["seconds"]), state)
+
+
+def _moves(name: str) -> list | None:
+    """The moves of emcee for a name of `SamplerSettings.moves`; ``None`` is its stretch move."""
+    if name == "de":
+        return [(emcee.moves.DEMove(), 0.8), (emcee.moves.DESnookerMove(), 0.2)]
+    return None
 
 
 def _duration(seconds: float) -> str:

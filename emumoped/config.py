@@ -75,6 +75,9 @@ class SamplerSettings:
             left) during a run; 0 for none.
         save_every: Number of steps between checkpoints, when `sample` is given a
             checkpoint file; 0 for none. A run that stops can then be resumed.
+        moves: The moves of emcee: ``"stretch"``, its default (Goodman and Weare 2010), or
+            ``"de"``, differential evolution (80%) with its snooker update (20%; ter Braak
+            and Vrugt 2008), which mixes several times faster along curved degeneracies.
     """
 
     steps: int = 5000
@@ -84,6 +87,11 @@ class SamplerSettings:
     seed: int = 0
     progress_lines: int = 10
     save_every: int = 0
+    moves: str = "stretch"
+
+    def __post_init__(self):
+        if self.moves not in ("stretch", "de"):
+            raise ValueError(f"unknown moves {self.moves!r}: use 'stretch' or 'de'")
 
     def to_dict(self) -> dict:
         """Settings as a dictionary of plain values."""

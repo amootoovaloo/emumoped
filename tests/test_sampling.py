@@ -102,3 +102,21 @@ def test_weights_are_saved_and_read(tmp_path):
     back = Chain.read(tmp_path / "weighted.npz")
     np.testing.assert_array_equal(back.weights, target.weights)
     np.testing.assert_allclose(back.mean(), target.mean())
+
+
+def test_de_moves_sample_the_posterior_and_their_checkpoints_are_kept_apart(tmp_path):
+    de = SamplerSettings(steps=600, walkers=16, spread=0.5, moves="de", save_every=100)
+    chain = sample(gaussian, start=np.zeros(2), settings=de)
+    np.testing.assert_allclose(chain.mean(), 0, atol=0.15)
+    np.testing.assert_allclose(chain.std(), 1, atol=0.15)
+    checkpoint = tmp_path / "chain.checkpoint.npz"
+    stretch = SamplerSettings(steps=600, walkers=16, spread=0.5, save_every=100)
+    with pytest.raises(Stop):
+        sample(stopping_after(350), start=np.zeros(2), settings=stretch, checkpoint=checkpoint)
+    resumed = sample(gaussian, start=np.zeros(2), settings=de, checkpoint=checkpoint)  # not the stretch steps
+    np.testing.assert_array_equal(resumed.samples, chain.samples)
+
+
+def test_unknown_moves_are_refused():
+    with pytest.raises(ValueError, match="unknown moves"):
+        SamplerSettings(moves="walk")

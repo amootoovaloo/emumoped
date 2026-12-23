@@ -231,10 +231,11 @@ class KiDS:
     near_fraction: float = 0.2
     gp: GPSettings = GPSettings(restarts=2, transform="log")
     means: tuple[str, ...] = ("linear", "quadratic")
-    # the autocorrelation time is about 300 steps: 70000 steps with 10% burn-in give R-hat below 1.01
-    sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1, save_every=1000)
+    # with the moves of differential evolution, the autocorrelation time is about 260 steps (about 940
+    # with the stretch move, along the banana of omega_cdm and A_s): 70000 steps give R-hat near 1.008
+    sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1, save_every=1000, moves="de")
     importance_samples: int = 5000
-    fiducial_sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1)
+    fiducial_sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1, moves="de")
     processes: int = 22
     threads: int = 1
     step: float = 1e-3
