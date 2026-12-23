@@ -8,7 +8,9 @@ The compressed likelihood is the same in the three; only the model of the EE ban
 changes (CLASS, or the emulator of their three terms). The intrinsic alignments, the noise
 and the B modes are applied exactly in all of them. With
 the exact model, CLASS runs for all the walkers at once, in ``config.kids.processes``
-processes. Writes the chains to examples/kids450/runs/. Each chain is saved as it runs, every
+processes. The two emulator chains run first (minutes), then the exact model (hours); each
+is written when it finishes, so examples.kids450.plot can draw them before the exact model is
+done. Writes the chains to examples/kids450/runs/. Each chain is saved as it runs, every
 ``config.kids.sampler.save_every`` steps, so a run that stops resumes where it was.
 """
 
@@ -28,6 +30,7 @@ from examples.parallel import ParallelModel
 log = logging.getLogger(__name__)
 
 chain_names = ("simulator", "emulator_mean", "emulator_marginal")
+run_order = ("emulator_mean", "emulator_marginal", "simulator")  # the emulator first: minutes, then hours
 
 
 def posteriors(model: KiDSModel, compression: Compression, emulator: Emulator, prior: Prior,
@@ -73,11 +76,14 @@ def main() -> int:
     parallel = ParallelModel("examples.kids450.emulate", "build_model", s.processes, s.threads)
     chains = {}
     try:
-        for name, posterior in posteriors(model, compression, emulator, Prior(s.prior), parallel).items():
+        three = posteriors(model, compression, emulator, Prior(s.prior), parallel)
+        for name in run_order:
+            posterior = three[name]
             settings = replace(s.sampler, steps=s.simulator_steps) if name == "simulator" else s.sampler
             chain = sample(posterior, start=start, settings=settings, checkpoint=runs / f"{name}.checkpoint.npz")
             chain.save(runs / f"{name}.npz")
             chains[name] = chain
+            log.info("wrote %s; examples.kids450.plot draws the chains written so far", runs / f"{name}.npz")
     finally:
         parallel.close()
 

@@ -87,7 +87,7 @@ else:
 #| echo: false
 #| renderings: [light, dark]
 if done:
-    shown = ["omega_cdm", "ln_As", "h", "A_bary", "A_IA"]
+    shown = list(config.kids.triangle)
     chains["simulator"].label, chains["emulator_marginal"].label = "exact model", "emulator"
     ranges = {n: r for n, r in emumoped.Prior(config.kids.prior).ranges().items() if n in shown}
     light_and_dark(lambda: triangle(chains["simulator"], [chains["emulator_marginal"]], names=shown, width=6.5,

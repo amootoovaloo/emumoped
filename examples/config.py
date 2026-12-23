@@ -201,6 +201,7 @@ class KiDS:
         best_fit_step: Step of the finite differences of the search for the best fit,
             relative to each prior width.
         evidence_thin: Every how many samples are used for $S_8$ and MCEvidence.
+        triangle: The parameters of the triangle plot.
         theory: How the band powers are computed.
     """
 
@@ -236,6 +237,7 @@ class KiDS:
     step: float = 1e-3
     best_fit_step: float = 1e-4
     evidence_thin: int = 20
+    triangle: tuple[str, ...] = ("omega_cdm", "ln_As", "h", "A_bary", "A_IA")
     theory: KiDSTheory = KiDSTheory()
 
 
