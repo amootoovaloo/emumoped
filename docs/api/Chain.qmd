@@ -13,10 +13,11 @@ Chain(
     log_prob: np.ndarray,
     label: str = '',
     info: dict = dict(),
+    weights: np.ndarray | None = None,
 )
 ```
 
-Samples of a posterior, with their log-posterior.
+Samples of a posterior, with their log-posterior, and their weights if they have some.
 
 
 ### <span class="em-kind em-attr">attr</span> names {#names}
@@ -54,13 +55,21 @@ Name of the chain, for figures.
 How the chain was made: the sampler, its settings and the time taken.
 
 
+### <span class="em-kind em-attr">attr</span> weights {#weights}
+
+[`np.ndarray | None`]{.em-ptype}
+
+The weight of each sample, summing to 1, as from `importance_sample`;
+`None` for equal weights, as from MCMC.
+
+
 ### <span class="em-kind em-meth">meth</span> mean {#mean}
 
 ```python
 mean() -> np.ndarray
 ```
 
-Mean of each parameter.
+Mean of each parameter (weighted, if the samples have weights).
 
 
 ### <span class="em-kind em-meth">meth</span> std {#std}
@@ -69,7 +78,28 @@ Mean of each parameter.
 std() -> np.ndarray
 ```
 
-Standard deviation of each parameter.
+Standard deviation of each parameter (weighted, if the samples have weights).
+
+
+### <span class="em-kind em-meth">meth</span> effective_sample_size {#effective_sample_size}
+
+```python
+effective_sample_size() -> float
+```
+
+$(\sum_i w_i)^2 / \sum_i w_i^2$: the number of samples of equal weight that are worth as much.
+
+
+### <span class="em-kind em-meth">meth</span> gelman_rubin {#gelman_rubin}
+
+```python
+gelman_rubin() -> dict[str, float]
+```
+
+The split $\hat{R}$ of each parameter, with the walkers as the chains (see `gelman_rubin`).
+
+The samples of a chain made by `sample` are in the order of the steps, all the
+walkers of a step together, so the walkers are recovered from their number.
 
 
 ### <span class="em-kind em-meth">meth</span> save {#save}

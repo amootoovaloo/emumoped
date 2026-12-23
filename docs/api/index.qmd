@@ -44,7 +44,7 @@ Gaussian Processes in JAX, one per output, trained on a Latin hypercube.
 ::: {.em-api-group}
 ## Inference
 
-The likelihood of compressed data, with or without the uncertainty of the emulator.
+The likelihood of compressed data, with or without the uncertainty of the emulator; sampling it, checking convergence, and reweighting to the exact model.
 
 ::: {.em-api-list}
 
@@ -56,7 +56,11 @@ The likelihood of compressed data, with or without the uncertainty of the emulat
 
 [[func]{.em-kind .em-func}[sample]{.em-card-name}[Sample a posterior with emcee, all walkers at once.]{.em-card-text}](sample.qmd)
 
-[[class]{.em-kind .em-class}[Chain]{.em-card-name}[Samples of a posterior, with their log-posterior.]{.em-card-text}](Chain.qmd)
+[[class]{.em-kind .em-class}[Chain]{.em-card-name}[Samples of a posterior, with their log-posterior, and their weights if they have some.]{.em-card-text}](Chain.qmd)
+
+[[func]{.em-kind .em-func}[gelman_rubin]{.em-card-name}[The split $\hat{R}$ of Gelman and Rubin (1992), as in Gelman et al. (2013), for each parameter.]{.em-card-text}](gelman_rubin.qmd)
+
+[[func]{.em-kind .em-func}[importance_sample]{.em-card-name}[The samples of a chain, reweighted to another posterior.]{.em-card-text}](importance_sample.qmd)
 
 :::
 :::

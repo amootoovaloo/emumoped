@@ -31,6 +31,10 @@ website:
               href: api/sample.qmd
             - text: Chain
               href: api/Chain.qmd
+            - text: gelman_rubin
+              href: api/gelman_rubin.qmd
+            - text: importance_sample
+              href: api/importance_sample.qmd
         - section: Evidence
           contents:
             - text: log_evidence

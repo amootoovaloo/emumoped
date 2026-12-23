@@ -1,0 +1,47 @@
+---
+title: "gelman_rubin"
+pagetitle: "gelman_rubin · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.gelman_rubin`]{.em-path}
+
+```python
+gelman_rubin(samples: ArrayLike) -> np.ndarray
+```
+
+The split $\hat{R}$ of Gelman and Rubin (1992), as in Gelman et al. (2013), for each parameter.
+
+Each chain is cut in two halves, so that a trend inside one shows as well as a
+difference between them. With $m$ half-chains of $n$ samples, $W$ the mean of their
+variances and $B/n$ the variance of their means,
+
+$$
+\hat{R} = \sqrt{\frac{\frac{n - 1}{n} W + \frac{B}{n}}{W}},
+$$
+
+which tends to 1 as the chains converge; below about 1.01 is usual.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`samples`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+The samples of shape `(steps, chains, p)`, such as the walkers of emcee.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`np.ndarray`]{.em-ptype}
+
+$\hat{R}$ of each parameter, of shape `(p,)`.
+:::
+
+:::

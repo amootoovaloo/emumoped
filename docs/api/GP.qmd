@@ -153,7 +153,10 @@ of shape `(n,)`). It can be jitted, vmapped and differentiated.
 ### <span class="em-kind em-meth">meth</span> predict {#predict}
 
 ```python
-predict(x: ArrayLike) -> tuple[np.ndarray | float, np.ndarray | float]
+predict(
+    x: ArrayLike,
+    variance: bool = True,
+) -> tuple[np.ndarray | float, np.ndarray | float | None]
 ```
 
 Mean and variance of the output, in double precision.
@@ -168,6 +171,13 @@ Mean and variance of the output, in double precision.
 One point of shape `(d,)`, or points of shape `(n, d)`.
 :::
 
+::: {.em-param}
+[`variance`]{.em-pname} [`bool`]{.em-ptype} [`= True`]{.em-pdefault}
+
+Whether to compute the variance; without it, the mean is several
+times faster.
+:::
+
 :::
 
 
@@ -175,9 +185,15 @@ One point of shape `(d,)`, or points of shape `(n, d)`.
 [Returns]{.em-params-title}
 
 ::: {.em-param}
-[`tuple[np.ndarray | float, np.ndarray | float]`]{.em-ptype}
+[`np.ndarray | float`]{.em-ptype}
 
-The mean and the variance: floats for one point, otherwise arrays of shape `(n,)`.
+The mean and the variance (`None` without it): floats for one point,
+:::
+
+::: {.em-param}
+[`np.ndarray | float | None`]{.em-ptype}
+
+otherwise arrays of shape `(n,)`.
 :::
 
 :::

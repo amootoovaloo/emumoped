@@ -14,10 +14,17 @@ sample(
     names: list[str] | None = None,
     scale: ArrayLike | None = None,
     progress: bool = False,
+    checkpoint: str | Path | None = None,
 ) -> Chain
 ```
 
 Sample a posterior with emcee, all walkers at once.
+
+The progress (step, acceptance, time left) is logged `settings.progress_lines`
+times. With a `checkpoint` file and `settings.save_every` steps, the chain so
+far is written there as it runs; if the file exists, from a run with the same
+walkers, start and seed, the run resumes from it, and gives the same chain as a
+run that never stopped. The file is removed at the end.
 
 
 ::: {.em-params}
@@ -39,7 +46,7 @@ The centre of the ball the walkers start in, usually the best fit.
 ::: {.em-param}
 [`settings`]{.em-pname} [`SamplerSettings`]{.em-ptype} [`= SamplerSettings()`]{.em-pdefault}
 
-Steps, walkers, burn-in, spread and seed.
+Steps, walkers, burn-in, spread, seed, progress and checkpoints.
 :::
 
 ::: {.em-param}
@@ -59,6 +66,12 @@ Scale of each parameter for the starting ball (from the prior of a
 [`progress`]{.em-pname} [`bool`]{.em-ptype} [`= False`]{.em-pdefault}
 
 Whether to show the progress bar of emcee.
+:::
+
+::: {.em-param}
+[`checkpoint`]{.em-pname} [`str | Path | None`]{.em-ptype} [`= None`]{.em-pdefault}
+
+A `.npz` file for the checkpoints.
 :::
 
 :::

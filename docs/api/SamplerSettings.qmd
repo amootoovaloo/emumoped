@@ -13,6 +13,8 @@ SamplerSettings(
     burn_in: float = 0.3,
     spread: float = 0.001,
     seed: int = 0,
+    progress_lines: int = 10,
+    save_every: int = 0,
 )
 ```
 
@@ -53,6 +55,22 @@ scale (its standard deviation for a normal prior, its width for a uniform one).
 [`int`]{.em-ptype}
 
 Seed of the starting points and of emcee.
+
+
+### <span class="em-kind em-attr">attr</span> progress_lines {#progress_lines}
+
+[`int`]{.em-ptype}
+
+How many times to log the progress (step, acceptance, time
+left) during a run; 0 for none.
+
+
+### <span class="em-kind em-attr">attr</span> save_every {#save_every}
+
+[`int`]{.em-ptype}
+
+Number of steps between checkpoints, when `sample` is given a
+checkpoint file; 0 for none. A run that stops can then be resumed.
 
 
 ### <span class="em-kind em-meth">meth</span> to_dict {#to_dict}

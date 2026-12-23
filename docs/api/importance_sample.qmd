@@ -1,0 +1,84 @@
+---
+title: "importance_sample"
+pagetitle: "importance_sample · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.importance_sample`]{.em-path}
+
+```python
+importance_sample(
+    chain: Chain,
+    log_target: Callable,
+    samples: int | None = None,
+    label: str = '',
+) -> Chain
+```
+
+The samples of a chain, reweighted to another posterior.
+
+The chain is a sample of its own posterior $q$ (its `log_prob`); weights
+$w_i \propto p(\boldsymbol{\theta}_i)/q(\boldsymbol{\theta}_i)$ make it a sample of the
+target $p$. This checks an emulator with the exact model run only on (a thinned part
+of) its chain, instead of a whole chain of the exact model. If the two posteriors
+agree, the weights are nearly equal and the effective sample size is close to the
+number of samples; where the target has mass that the chain missed, it falls.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`chain`]{.em-pname} [`Chain`]{.em-ptype}
+
+A chain of equal weights, such as that of an emulator.
+:::
+
+::: {.em-param}
+[`log_target`]{.em-pname} [`Callable`]{.em-ptype}
+
+Function of points of shape `(n, p)` returning the target
+log-posterior, up to a constant, such as the `Posterior` of the exact model;
+`-inf` or NaN (where the model fails) gives a weight of 0.
+:::
+
+::: {.em-param}
+[`samples`]{.em-pname} [`int | None`]{.em-ptype} [`= None`]{.em-pdefault}
+
+How many samples of the chain to reweight, evenly spaced in it; all of
+them by default.
+:::
+
+::: {.em-param}
+[`label`]{.em-pname} [`str`]{.em-ptype} [`= ''`]{.em-pdefault}
+
+Name of the reweighted chain, for figures.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`Chain`]{.em-ptype}
+
+The samples, with the target log-posterior and the weights; `info` has the
+:::
+
+::: {.em-param}
+[`Chain`]{.em-ptype}
+
+effective sample size and the largest weight.
+:::
+
+:::
+
+
+::: {.callout-tip title="Example"}
+```python
+exact = emumoped.importance_sample(emulated, exact_posterior.log_prob, samples=5000)
+exact.effective_sample_size(), exact.mean(), exact.std()
+```
+:::

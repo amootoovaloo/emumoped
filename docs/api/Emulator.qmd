@@ -115,7 +115,7 @@ and returns two arrays of shape `(p,)` or `(n, p)`.
 ### <span class="em-kind em-meth">meth</span> predict {#predict}
 
 ```python
-predict(x: ArrayLike) -> tuple[np.ndarray, np.ndarray]
+predict(x: ArrayLike, variance: bool = True) -> tuple[np.ndarray, np.ndarray | None]
 ```
 
 Means and variances of all outputs, in double precision.
@@ -130,6 +130,13 @@ Means and variances of all outputs, in double precision.
 One point of shape `(d,)`, or points of shape `(n, d)`.
 :::
 
+::: {.em-param}
+[`variance`]{.em-pname} [`bool`]{.em-ptype} [`= True`]{.em-pdefault}
+
+Whether to compute the variances; without them, the means are
+several times faster.
+:::
+
 :::
 
 
@@ -137,9 +144,15 @@ One point of shape `(d,)`, or points of shape `(n, d)`.
 [Returns]{.em-params-title}
 
 ::: {.em-param}
-[`tuple[np.ndarray, np.ndarray]`]{.em-ptype}
+[`np.ndarray`]{.em-ptype}
 
-The means and the variances, of shape `(p,)` for one point or `(n, p)`.
+The means and the variances (`None` without them), of shape `(p,)` for one
+:::
+
+::: {.em-param}
+[`np.ndarray | None`]{.em-ptype}
+
+point or `(n, p)`.
 :::
 
 :::
