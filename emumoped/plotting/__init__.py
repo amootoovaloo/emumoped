@@ -13,6 +13,7 @@ teal, then amber and rose for further sets of samples. Colours and labels are in
 
 import contextlib
 import io
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -120,6 +121,17 @@ def light_and_dark(draw) -> None:
     use_style()
 
 
+@contextlib.contextmanager
+def _quiet_getdist():
+    """No warnings of getdist (such as "outlier fraction") while a figure is drawn: it logs them to the root logger."""
+    previous = logging.root.manager.disable
+    logging.disable(logging.WARNING)
+    try:
+        yield
+    finally:
+        logging.disable(previous)
+
+
 def triangle(
     reference: Chain | None,
     others: list[Chain],
@@ -181,7 +193,7 @@ def triangle(
     g.settings.solid_contour_palefactor = 0.2 if dark else 0.55
     g.settings.linewidth_contour = 1.1
     g.settings.linewidth = 1.4
-    with contextlib.redirect_stdout(io.StringIO()):  # getdist prints as it smooths
+    with contextlib.redirect_stdout(io.StringIO()), _quiet_getdist():  # getdist prints and warns as it smooths
         g.triangle_plot(
             [samples(c) for c in ordered],
             filled=filled,

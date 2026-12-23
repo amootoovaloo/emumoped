@@ -144,11 +144,11 @@ emulator's samples.
 ## Run it
 
 ```bash
-uv run --extra kids python -m examples.kids450.emulate       # best fit, CLASS runs, emulator
-uv run --extra kids python -m examples.kids450.compress      # MOPED at the posterior median
-uv run --extra kids python -m examples.kids450.sample        # the emulator chain
-uv run --extra kids python -m examples.kids450.importance    # the exact model, with CLASS
-uv run --extra kids python -m examples.kids450.evidence      # S8 and the evidence
+uv run --extra kids python -m examples.kids450.emulate      # the emulator
+uv run --extra kids python -m examples.kids450.compress     # MOPED
+uv run --extra kids python -m examples.kids450.sample       # the chain
+uv run --extra kids python -m examples.kids450.importance   # CLASS check
+uv run --extra kids python -m examples.kids450.evidence     # S8, evidence
 ```
 
 The chains are saved as they run, so a run that stops resumes where it was. The settings are
