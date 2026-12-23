@@ -2,15 +2,15 @@
 
     uv run --extra kids python -m examples.kids450.emulate      # first: the emulator
     uv run --extra kids python -m examples.kids450.compress     # then: the compression
-    uv run --extra kids python -m examples.kids450.sample                  # both chains
-    uv run --extra kids python -m examples.kids450.sample emulator_mean    # or only some
+    uv run --extra kids python -m examples.kids450.sample                      # config.kids.chains
+    uv run --extra kids python -m examples.kids450.sample emulator_marginal    # or those named
     uv run --extra kids python -m examples.kids450.importance   # then: the check with CLASS
 
 The compressed likelihood is the same in the two; the EE band powers come from the
 emulator of their three terms, and the intrinsic alignments, the noise and the B modes are
 exact. A chain of CLASS at every step would need days to converge (the autocorrelation
 time is about 300 steps); examples.kids450.importance checks the emulator instead, with
-CLASS on a thinned part of the marginalised chain. Each chain is written when it finishes,
+CLASS on a thinned part of the chain of its mean. Each chain is written when it finishes,
 and saved every ``config.kids.sampler.save_every`` steps as it runs, so a run that stops
 resumes where it was. Writes the chains to examples/kids450/runs/.
 """
@@ -73,18 +73,19 @@ def read_chains() -> dict[str, Chain]:
 
 
 def main(names: list[str]) -> int:
-    """Run the chains of the emulator (both, or those named) and print their means and standard deviations."""
+    """Run the chains of the emulator (``config.kids.chains``, or those named) and print their means."""
     enable_logging(everything=True, file=config.paths.log_file("kids450.sample"))
     s, runs = config.kids, config.paths.kids_runs
     model = KiDSModel.read(config.paths.kids_data, config.kids.theory)
     compression = Compression.read(runs / "compression.npz")
     emulator = Emulator.read(runs / "emulator.npz")
+    names = names or list(s.chains)
     unknown = set(names) - set(emulator_chains)
     if unknown:
         raise SystemExit(f"unknown chains {sorted(unknown)}: choose among {list(emulator_chains)}")
     chains = {}
     for name, posterior in emulator_posteriors(model, compression, emulator, Prior(s.prior)).items():
-        if names and name not in names:
+        if name not in names:
             continue
         start = compression.fiducial  # the median of the posterior of the band powers
         chain = sample(posterior, start=start, settings=s.sampler, checkpoint=runs / f"{name}.checkpoint.npz")

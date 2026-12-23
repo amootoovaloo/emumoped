@@ -189,8 +189,12 @@ class KiDS:
             ``means`` by the error on the test points.
         means: The mean functions to try.
         sampler: Settings of emcee for the emulator.
-        importance_samples: How many samples of the marginalised chain CLASS reweights,
-            to check the emulator (examples.kids450.importance).
+        chains: The chains of the emulator that examples.kids450.sample runs by default:
+            its mean; add ``"emulator_marginal"`` to marginalise its uncertainty as well
+            (about 80 min more; its error is a few percent of the noise here).
+        importance_chain: The chain that CLASS reweights to check the emulator.
+        importance_samples: How many samples of that chain CLASS reweights
+            (examples.kids450.importance).
         fiducial_sampler: Settings of emcee for the posterior of the 48 band powers with
             the emulator, whose median is the fiducial point of MOPED.
         processes: Number of processes that run CLASS in parallel. emcee moves half of the
@@ -234,6 +238,8 @@ class KiDS:
     # with the moves of differential evolution, the autocorrelation time is about 260 steps (about 940
     # with the stretch move, along the banana of omega_cdm and A_s): 70000 steps give R-hat near 1.008
     sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1, save_every=1000, moves="de")
+    chains: tuple[str, ...] = ("emulator_mean",)
+    importance_chain: str = "emulator_mean"
     importance_samples: int = 5000
     fiducial_sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1, moves="de")
     processes: int = 22
