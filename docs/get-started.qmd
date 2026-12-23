@@ -48,7 +48,9 @@ covariance = sigma**2 * np.eye(len(x))
 best fit:
 
 ```{python}
-compression = emumoped.Compression.build(model, data, covariance, truth, ["a", "k", "c"])
+compression = emumoped.Compression.build(
+    model, data, covariance, truth, ["a", "k", "c"]
+)
 compression.data
 ```
 
@@ -59,7 +61,9 @@ per compressed number:
 bounds = [(0.5, 2.0), (1.0, 3.0)]
 points = emumoped.latin_hypercube(200, bounds)
 outputs = compression.compress(np.array([expensive(p) for p in points]))
-emulator = emumoped.Emulator.fit(points, outputs, ["a", "k"], emumoped.GPSettings(mean="quadratic"))
+emulator = emumoped.Emulator.fit(
+    points, outputs, ["a", "k"], emumoped.GPSettings(mean="quadratic")
+)
 emulator
 ```
 
@@ -67,7 +71,9 @@ emulator
 emulator (marginalising over its uncertainty). The offset is compressed exactly:
 
 ```{python}
-prior = emumoped.Prior({"a": ("uniform", 0.5, 2.0), "k": ("uniform", 1.0, 3.0), "c": ("normal", 0.0, 1.0)})
+prior = emumoped.Prior(
+    {"a": ("uniform", 0.5, 2.0), "k": ("uniform", 1.0, 3.0), "c": ("normal", 0.0, 1.0)}
+)
 cheap = compression.compress(np.ones(len(x)))  # the compressed offset per unit of c
 
 
@@ -82,7 +88,9 @@ def emulated(theta):
 
 settings = emumoped.SamplerSettings(steps=10000, walkers=16)
 chains = {
-    name: emumoped.sample(emumoped.Posterior(prior, compression.data, f, name), truth, settings)
+    name: emumoped.sample(
+        emumoped.Posterior(prior, compression.data, f, name), truth, settings
+    )
     for name, f in (("exact model", exact), ("emulator", emulated))
 }
 {name: np.round(c.mean(), 4) for name, c in chains.items()}
@@ -100,16 +108,22 @@ reach. Importance sampling runs it at a few samples of the emulator's chain inst
 each by the ratio of the two posteriors; nearly equal weights mean that the emulator is right:
 
 ```{python}
-check = emumoped.importance_sample(chains["emulator"], emumoped.Posterior(prior, compression.data, exact).log_prob,
-                                   samples=2000)
-print(f"effective sample size {check.effective_sample_size():.0f} of {len(check)}; mean {np.round(check.mean(), 4)}")
+check = emumoped.importance_sample(
+    chains["emulator"],
+    emumoped.Posterior(prior, compression.data, exact).log_prob,
+    samples=2000,
+)
+print(f"effective sample size: {check.effective_sample_size():.0f} of {len(check)}")
+print(f"mean: {np.round(check.mean(), 4)}")
 ```
 
 **4. The evidence**, from each chain (MCEvidence), with the constant of the likelihood:
 
 ```{python}
-{name: round(emumoped.log_evidence(c.samples[::5], c.log_prob[::5] - 1.5 * np.log(2 * np.pi)).value, 3)
- for name, c in chains.items()}
+constant = 1.5 * np.log(2 * np.pi)  # p/2 ln 2 pi, for p = 3 compressed numbers
+for name, c in chains.items():
+    z = emumoped.log_evidence(c.samples[::5], c.log_prob[::5] - constant)
+    print(f"{name}: ln Z = {z.value:.3f}")
 ```
 
 The emulator agrees with the exact model. [How it works](how-it-works.qmd) explains each

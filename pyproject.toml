@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]  # license-files
 build-backend = "hatchling.build"
 
 [project]
@@ -7,7 +7,16 @@ name = "emumoped"
 dynamic = ["version"]
 description = "Gaussian Process emulators of MOPED-compressed data, for fast parameter inference"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE", "LICENSES/*"]  # emumoped, and MCEvidence (rewritten in emumoped.evidence)
+authors = [{ name = "Arrykrishna Mootoovaloo" }]
+keywords = ["cosmology", "Gaussian processes", "emulator", "MOPED", "data compression", "Bayesian inference"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Intended Audience :: Science/Research",
+]
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "scipy>=1.11", "jax>=0.4.30", "emcee>=3.1", "rich>=13"]
 
@@ -32,7 +41,7 @@ path = "emumoped/__init__.py"
 packages = ["emumoped"]
 
 [tool.hatch.build.targets.sdist]
-include = ["emumoped", "README.md", "LICENSE", "LICENSES"]
+include = ["/emumoped", "/README.md", "/LICENSE", "/LICENSES", "/CITATION.cff"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

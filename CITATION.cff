@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If emumoped helps your work, please cite the paper below and, for the evidence, Heavens et al. (2017)."
+title: "emumoped"
+abstract: "Gaussian Process emulators of MOPED-compressed data, for fast parameter inference with an expensive model."
+type: software
+license: MIT
+repository-code: "https://github.com/amootoovaloo/emumoped"
+url: "https://amootoovaloo.github.io/emumoped/"
+version: "1.0.0"
+authors:
+  - family-names: Mootoovaloo
+    given-names: Arrykrishna
+preferred-citation:
+  type: article
+  title: "Parameter inference for weak lensing using Gaussian Processes and MOPED"
+  authors:
+    - family-names: Mootoovaloo
+      given-names: Arrykrishna
+    - family-names: Heavens
+      given-names: Alan F.
+    - family-names: Jaffe
+      given-names: Andrew H.
+    - family-names: Leclercq
+      given-names: Florent
+  year: 2020
+  journal: "Monthly Notices of the Royal Astronomical Society"
+  volume: 497
+  issue: 2
+  start: 2213
+  end: 2226
+  doi: "10.1093/mnras/staa2102"
+  identifiers:
+    - type: other
+      value: "arXiv:2005.06551"
+      description: "The arXiv preprint"
+  url: "https://arxiv.org/abs/2005.06551"
