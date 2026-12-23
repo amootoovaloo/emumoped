@@ -13,13 +13,13 @@ pip install "emumoped[plots] @ git+https://github.com/amootoovaloo/emumoped"  # 
 pip install "emumoped[kids] @ git+https://github.com/amootoovaloo/emumoped"   # + CLASS, for KiDS-450
 ```
 
-## The whole method, on a small problem
+## A worked example
 
 Fifty noisy points of $\mu(x) = a \sin(kx) + c$, a made-up experiment with both kinds of
 parameter of the real examples. Pretend that $a \sin(kx)$ is expensive: it is emulated, as the
 distances of JLA or CLASS for KiDS-450. The offset $c$ enters linearly, so it is compressed
-exactly, as the light-curve terms of JLA. The data are simulated at $a = 1.2$, $k = 2$ and
-$c = 0.3$, with noise of standard deviation 0.1.
+exactly, as the light-curve terms of JLA. The data are simulated at $a = 1.200$, $k = 2.000$
+and $c = 0.300$, with noise of standard deviation 0.100.
 
 ```{python}
 #| code-fold: true
@@ -77,12 +77,12 @@ def emulated(theta):
 
 
 posterior = emumoped.Posterior(prior, compression.data, emulated, "emulator")
-sampler = emumoped.SamplerSettings(steps=10000, walkers=16)
+sampler = emumoped.SamplerSettings(steps=20000, walkers=32)
 chain = emumoped.sample(posterior, truth, sampler)
 ```
 
 **4. Check and evidence.** Convergence ($\hat{R}$), the emulator against the exact model by
-importance sampling (the exact model at 2,000 samples of the chain, not a chain of its own),
+importance sampling (the exact model at 20,000 samples of the chain, not a chain of its own),
 and the evidence of both:
 
 ```{python}
@@ -97,7 +97,7 @@ exact_posterior = emumoped.Posterior(prior, compression.data, exact, "exact mode
 
 ```{python}
 r_hat = chain.gelman_rubin()
-check = emumoped.importance_sample(chain, exact_posterior.log_prob, samples=2000)
+check = emumoped.importance_sample(chain, exact_posterior.log_prob, samples=20000)
 log_z = {"emulator": chain.log_evidence(), "exact model": check.log_evidence()}
 ```
 
@@ -108,8 +108,8 @@ log_z = {"emulator": chain.log_evidence(), "exact model": check.log_evidence()}
 #| output: asis
 rows = ["| | Truth | Exact model | Emulator | $\\hat{R}$ |", "|---|--:|--:|--:|--:|"]
 for i, name in enumerate(chain.names):
-    rows.append(f"| ${name}$ | {truth[i]} | {check.mean()[i]:.3f} ± {check.std()[i]:.3f} "
-                f"| {chain.mean()[i]:.3f} ± {chain.std()[i]:.3f} | {r_hat[name]:.4f} |")
+    rows.append(f"| ${name}$ | {truth[i]:.3f} | {check.mean()[i]:.3f} ± {check.std()[i]:.3f} "
+                f"| {chain.mean()[i]:.3f} ± {chain.std()[i]:.3f} | {r_hat[name]:.3f} |")
 print("\n".join(rows))
 print(f"\n\nThe chain has converged ($\\hat{{R}}$ below 1.01). The importance weights are nearly "
       f"equal: {check.effective_sample_size():,.0f} of {len(check):,} samples are effective, so the emulator's "
@@ -137,7 +137,7 @@ import re
 from pathlib import Path
 
 page = Path("get-started.qmd").read_text()
-section = page[page.index("## The whole method"):page.index("### The result")]
+section = page[page.index("## A worked example"):page.index("### The result")]
 cells = re.findall(r"```\{python\}\n(.*?)```", section, re.S)
 code = "\n".join("\n".join(l for l in c.splitlines() if not l.startswith("#|")).strip() + "\n" for c in cells)
 print("```python\n" + code + "```")
