@@ -85,6 +85,8 @@ class JLA:
         sampler: Settings of emcee for the emulator.
         simulator_steps: Steps of emcee with the exact model, which is much slower.
         step: Step of the finite differences of MOPED, for each parameter.
+        best_fit_evaluations: Largest number of evaluations of the search for the best fit.
+        best_fit_tolerance: Tolerance of that search, on the parameters and on the log-posterior.
         hubble: $H_0$ in km/s/Mpc; its value is absorbed by $M$.
         evidence_thin: Every how many samples MCEvidence uses.
     """
@@ -109,6 +111,8 @@ class JLA:
     sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=24)
     simulator_steps: int = 3000
     step: float = 1e-5
+    best_fit_evaluations: int = 4000
+    best_fit_tolerance: float = 1e-8
     hubble: float = 70.0
     evidence_thin: int = 10
 

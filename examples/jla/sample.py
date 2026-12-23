@@ -53,10 +53,12 @@ def main() -> int:
     compression = Compression.read(runs / "compression.npz")
     emulator = Emulator.read(runs / "emulator.npz")
     prior = Prior(s.prior)
+    with np.load(runs / "best_fit.npz") as f:
+        start = f["best_fit"]
     chains = {}
     for name, posterior in posteriors(model, compression, emulator, prior).items():
         settings = replace(s.sampler, steps=s.simulator_steps) if name == "simulator" else s.sampler
-        chain = sample(posterior, start=model.best_fit, settings=settings)
+        chain = sample(posterior, start=start, settings=settings)
         chain.save(runs / f"{name}.npz")
         chains[name] = chain
 

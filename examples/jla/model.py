@@ -34,7 +34,7 @@ class JLAModel:
         covariance: Covariance of the magnitudes.
         design: The terms of the light curve, ``[1, h, -x1, c]`` for each supernova,
             so that the cheap part is ``design @ [M, delta_M, alpha, beta]``.
-        best_fit: The maximum-likelihood point of the six parameters (from JLApp).
+        start: Where the search for the best fit starts: the maximum-likelihood point of JLApp.
         hubble: $H_0$ in km/s/Mpc; its value is absorbed by $M$.
     """
 
@@ -42,7 +42,7 @@ class JLAModel:
     data: np.ndarray
     covariance: np.ndarray
     design: np.ndarray
-    best_fit: np.ndarray
+    start: np.ndarray
     hubble: float = 70.0
 
     @classmethod
@@ -58,8 +58,8 @@ class JLAModel:
         with np.load(folder / "jla_covariance.npz") as f:
             covariance = f["covariance"]
         with np.load(folder / "jla_best_fit.npz") as f:
-            best_fit = f["best_fit"]
-        return cls(col["zcmb"], col["mb"], covariance, design, best_fit, hubble)
+            start = f["best_fit"]
+        return cls(col["zcmb"], col["mb"], covariance, design, start, hubble)
 
     def distance_moduli(self, cosmology: np.ndarray) -> np.ndarray:
         r"""$5\log_{10}[d_L/10\,\mathrm{pc}]$ of every supernova, for $(\Omega_m, w_0)$: the slow part."""

@@ -2,14 +2,15 @@ r"""Compress JLA with MOPED, run the expensive model on a Latin hypercube, and t
 
     uv run python -m examples.jla.emulate
 
-1. The MOPED vectors at the best fit of JLApp: six numbers instead of 740 magnitudes.
+1. The best fit of the six parameters, with the full likelihood of the 740 magnitudes, and
+   the MOPED vectors there: six numbers instead of 740 magnitudes.
 2. The compressed distance moduli at ``training_points`` points of $(\Omega_m, w_0)$, and at
    ``test_points`` other points to check the emulator.
 3. One GP per MOPED coefficient, for each mean function of ``config.jla.means``; the one
    with the smallest error on the test points, in units of the noise of the compressed
    data (1), is kept.
 
-Writes to examples/jla/runs/: compression.npz, training.npz and emulator.npz.
+Writes to examples/jla/runs/: best_fit.npz, compression.npz, training.npz and emulator.npz.
 """
 
 import logging
@@ -18,8 +19,9 @@ import time
 from dataclasses import replace
 
 import numpy as np
+from scipy.optimize import minimize
 
-from emumoped import Compression, Emulator, latin_hypercube
+from emumoped import Compression, Emulator, Prior, latin_hypercube
 from emumoped.logs import console, enable_logging, table
 from examples.config import config
 from examples.jla.model import JLAModel
@@ -32,6 +34,25 @@ def run_model(model: JLAModel, compression: Compression, points: np.ndarray) -> 
     return np.array([compression.compress(model.distance_moduli(p)) for p in points])
 
 
+def best_fit(model: JLAModel, prior: Prior) -> np.ndarray:
+    """The maximum of the posterior of the 740 magnitudes, from the best fit of JLApp."""
+    s = config.jla
+    c_inv = np.linalg.inv(model.covariance)
+
+    def minus_log_posterior(theta):
+        log_prior = prior.log_prob(theta)
+        if not np.isfinite(log_prior):
+            return np.inf
+        residual = model.data - model(theta)
+        return 0.5 * residual @ c_inv @ residual - log_prior
+
+    options = {"xatol": s.best_fit_tolerance, "fatol": s.best_fit_tolerance, "maxfev": s.best_fit_evaluations}
+    result = minimize(minus_log_posterior, model.start, method="Nelder-Mead", options=options)
+    log.info("best fit after %d evaluations: -ln posterior %.4f (%.4f at the start)", result.nfev, result.fun,
+             minus_log_posterior(model.start))  # fmt: skip
+    return result.x
+
+
 def main() -> int:
     """Compress, run the model, train and choose the emulator."""
     enable_logging(everything=True, file=config.paths.log_file("jla.emulate"))
@@ -39,8 +60,11 @@ def main() -> int:
     runs.mkdir(parents=True, exist_ok=True)
     model = JLAModel.read(config.paths.jla_data, config.jla.hubble)
 
-    compression = Compression.build(model, model.data, model.covariance, model.best_fit, list(s.names), s.step)
-    compression.info = {"data": "JLA (Betoule et al. 2014), 740 supernovae", "fiducial": "best fit of JLApp"}
+    fiducial = best_fit(model, Prior(s.prior))
+    np.savez(runs / "best_fit.npz", best_fit=fiducial, names=np.array(s.names))
+    compression = Compression.build(model, model.data, model.covariance, fiducial, list(s.names), s.step)
+    compression.info = {"data": "JLA (Betoule et al. 2014), 740 supernovae",
+                        "fiducial": "best fit of the 740 magnitudes"}  # fmt: skip
     compression.save(runs / "compression.npz")
 
     start = time.perf_counter()
