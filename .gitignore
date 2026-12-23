@@ -1,5 +1,5 @@
-# Outside git: the KiDS-450 data (downloaded), runs, logs
-examples/kids450/data/
+# Outside git: runs and logs
+
 examples/*/runs/
 logs/
 

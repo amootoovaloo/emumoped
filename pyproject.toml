@@ -18,7 +18,9 @@ Repository = "https://github.com/amootoovaloo/emumoped"
 [project.optional-dependencies]
 plots = ["matplotlib>=3.8", "getdist>=1.4"]
 # the KiDS-450 example of examples/kids450, which runs CLASS
-kids = ["classy>=3.4"]
+kids = [
+    "classy>=3.4",
+]
 
 [dependency-groups]
 dev = ["pytest", "ruff", "mypy>=1.10", "quarto-cli>=1.6", "griffe>=1.0", "jupyter>=1.0", "nbformat", "nbclient", "ipykernel", "matplotlib>=3.8", "getdist>=1.4", "pyyaml>=6"]
