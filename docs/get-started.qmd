@@ -11,8 +11,24 @@ pip install git+https://github.com/amootoovaloo/emumoped
 
 emumoped needs Python 3.11 or later, and NumPy, SciPy, JAX, emcee and rich. Two extras add the rest:
 
-* **figures** need `emumoped[plots]` (matplotlib and getdist);
-* **the KiDS-450 example** needs `emumoped[kids]` (CLASS).
+```bash
+# figures: matplotlib and getdist
+pip install "emumoped[plots] @ git+https://github.com/amootoovaloo/emumoped"
+
+# the KiDS-450 example: CLASS
+pip install "emumoped[kids] @ git+https://github.com/amootoovaloo/emumoped"
+
+# both
+pip install "emumoped[plots,kids] @ git+https://github.com/amootoovaloo/emumoped"
+```
+
+To run the examples, clone the repository and install it with both extras:
+
+```bash
+git clone https://github.com/amootoovaloo/emumoped
+cd emumoped
+pip install -e ".[plots,kids]"
+```
 
 ## The whole method, on a small problem
 
