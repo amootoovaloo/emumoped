@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from emumoped import Chain, SamplerSettings, gelman_rubin, importance_sample, sample
+from emumoped import Chain, SamplerSettings, gelman_rubin, importance_sample, log_evidence, sample
 
 
 def gaussian(points):
@@ -120,3 +120,20 @@ def test_de_moves_sample_the_posterior_and_their_checkpoints_are_kept_apart(tmp_
 def test_unknown_moves_are_refused():
     with pytest.raises(ValueError, match="unknown moves"):
         SamplerSettings(moves="walk")
+
+
+def test_independent_samples_give_the_evidence_and_correlated_ones_do_not():
+    settings = SamplerSettings(steps=20000, walkers=8, spread=0.5, moves="de")
+    chain = sample(gaussian, start=np.zeros(2), settings=settings)
+    log_target = chain.log_prob - np.log(2 * np.pi)  # a normalised unit Gaussian: ln Z = 0
+    biased = log_evidence(chain.samples, log_target).value
+    independent = chain.independent()
+    assert independent.info["thinned"] >= 2 * max(chain.autocorrelation_time().values())
+    unbiased = log_evidence(independent.samples, independent.log_prob - np.log(2 * np.pi)).value
+    assert biased > 0.3 and abs(unbiased) < 0.15
+
+
+def test_the_evidence_ratio_of_importance_sampling():
+    chain = normal_chain(scale=2.0)  # log_prob of a normal of width 2: Z = 2 pi * 4
+    target = importance_sample(chain, gaussian)  # Z = 2 pi
+    assert target.info["log_evidence_ratio"] == pytest.approx(np.log(1 / 4), abs=0.03)

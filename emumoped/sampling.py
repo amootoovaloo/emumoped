@@ -61,13 +61,37 @@ class Chain:
         The samples of a chain made by `sample` are in the order of the steps, all the
         walkers of a step together, so the walkers are recovered from their number.
         """
+        return dict(zip(self.names, gelman_rubin(self._by_walker()).tolist()))
+
+    def autocorrelation_time(self) -> dict[str, float]:
+        """The integrated autocorrelation time of each parameter, in steps, over the walkers (emcee)."""
+        by_walker = self._by_walker()
+        return dict(zip(self.names, emcee.autocorr.integrated_time(by_walker, quiet=True).tolist()))
+
+    def independent(self, factor: float = 2.0) -> "Chain":
+        """The samples of each walker every ``factor`` autocorrelation times: nearly independent.
+
+        MCEvidence and other estimators from the distances between samples need it:
+        samples of one walker a few steps apart are close to each other, which biases the
+        estimate of the density, and so the evidence (by about +0.5 for a two-dimensional
+        Gaussian with samples one step apart).
+        """
+        every = max(int(np.ceil(factor * max(self.autocorrelation_time().values()))), 1)
+        p = len(self.names)
+        samples = self._by_walker()[::every].reshape(-1, p)
+        log_prob = self.log_prob.reshape(-1, self._walkers())[::every].reshape(-1)
+        return Chain(self.names, samples, log_prob, self.label, {**self.info, "thinned": every})
+
+    def _walkers(self) -> int:
         if "thinned" in self.info:
-            raise ValueError("the walkers of a thinned chain are mixed: use the R-hat of the full chain")
+            raise ValueError("the walkers of a thinned chain are mixed: use the full chain")
         if self.weights is not None:
-            raise ValueError("R-hat is for the walkers of MCMC, not for weighted samples")
-        walkers = self.info["settings"]["walkers"] or 4 * len(self.names)
-        by_walker = self.samples.reshape(-1, walkers, len(self.names))  # (steps, walkers, p)
-        return dict(zip(self.names, gelman_rubin(by_walker).tolist()))
+            raise ValueError("weighted samples have no walkers")
+        return self.info["settings"]["walkers"] or 4 * len(self.names)
+
+    def _by_walker(self) -> np.ndarray:
+        """The samples as (steps, walkers, p): a chain of `sample` keeps all the walkers of a step together."""
+        return self.samples.reshape(-1, self._walkers(), len(self.names))
 
     def save(self, path: str | Path) -> None:
         """Write the chain to a ``.npz`` file."""
@@ -113,7 +137,9 @@ def importance_sample(
 
     Returns:
         The samples, with the target log-posterior and the weights; ``info`` has the
-        effective sample size and the largest weight.
+        effective sample size, the largest weight, and ``log_evidence_ratio``, the log of
+        the ratio of the evidence of the target to that of the chain, the mean of
+        $p/q$ over the chain (when both log-posteriors include the same constants).
 
     Example:
         ```python
@@ -135,8 +161,11 @@ def importance_sample(
         raise RuntimeError("the target is zero (or failed) at every sample")
     weights = np.exp(log_w - log_w.max())
     weights /= weights.sum()
+    # Z_target / Z_chain = the mean of exp(log_w) over the chain: the ratio of the evidences
+    log_ratio = float(log_w.max() + np.log(np.mean(np.exp(log_w - log_w.max()))))
     info = {"proposal": chain.label, "samples": len(points), "seconds": seconds,
-            "failed": int(np.sum(~np.isfinite(log_p))), "largest_weight": float(weights.max())}  # fmt: skip
+            "failed": int(np.sum(~np.isfinite(log_p))), "largest_weight": float(weights.max()),
+            "log_evidence_ratio": log_ratio}  # fmt: skip
     result = Chain(chain.names, points, log_p, label, info, weights)
     info["effective_sample_size"] = result.effective_sample_size()
     log.info("%s: effective sample size %.0f of %d, in %s", log_label, result.info["effective_sample_size"],

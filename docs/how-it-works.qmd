@@ -87,8 +87,13 @@ w_i \propto \frac{L_\mathrm{exact}(\boldsymbol{\theta}_i)}{L_\mathrm{emulator}(\
 $$
 
 The weighted samples are a sample of the exact posterior (`emumoped.importance_sample`). If
-the emulator is right, the weights are nearly equal, and the effective sample size,
-$(\sum_i w_i)^2 / \sum_i w_i^2$, is close to the number of samples.
+the emulator is right, the weights are nearly equal, and the effective sample size
+
+$$
+N_\mathrm{eff} = \frac{\left(\sum_i w_i\right)^2}{\sum_i w_i^2}
+$$
+
+is close to the number of samples.
 
 ## Evidence
 
