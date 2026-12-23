@@ -143,27 +143,29 @@ class GP:
             self.residual_std
         )
 
-    @cached_property
-    def _state(self) -> dict:
-        # NumPy and SciPy, so that it can be built while JAX traces a prediction
+    def prediction_arrays(self) -> dict[str, np.ndarray]:
+        """What a prediction needs, as arrays: the whitening, the hyperparameters, alpha and the inverse of L.
+
+        NumPy and SciPy, so that they can be built while JAX traces a prediction. `predict_from`
+        takes them, and `Emulator` stacks those of its GPs to predict all their outputs at once.
+        """
         u = self.whiten(self.x)
         d = (u[:, None, :] - u[None, :, :]) / np.exp(self.log_scales)
         k = np.exp(2 * self.log_amplitude) * np.exp(-0.5 * np.sum(d**2, axis=-1))
         chol = cholesky(k + np.exp(2 * self.log_noise) * np.eye(len(self.y)), lower=True)
         # L^{-1} once, so that the variance of each new point is a product of matrices, not a solve
         chol_inv = solve_triangular(chol, np.eye(len(self.y)), lower=True)
-        return {"u": u, "chol_inv": chol_inv, "alpha": cho_solve((chol, True), self.residuals())}
+        return {"shift": self.shift, "whitening": self.whitening, "u": u, "log_amplitude": np.array(self.log_amplitude),
+                "log_scales": self.log_scales, "alpha": cho_solve((chol, True), self.residuals()),
+                "chol_inv": chol_inv, "coefficients": self.coefficients, "residual_std": np.array(self.residual_std),
+                "scale": np.array(self.scale)}  # fmt: skip
+
+    @cached_property
+    def _state(self) -> dict[str, np.ndarray]:
+        return self.prediction_arrays()
 
     def _predict_rows(self, x, variance: bool = True):
-        s = self._state
-        u = self.whiten(x)
-        k_s = _kernel(u, s["u"], self.log_amplitude, self.log_scales)
-        t = basis(u, degrees[self.mean]) @ self.coefficients + self.residual_std * (k_s @ s["alpha"])
-        if not variance:
-            return backward(t, 0.0, self.transform, self.scale)[0], None
-        v = k_s @ s["chol_inv"].T  # (L^{-1} k_*)^T
-        var_z = jnp.maximum(np.exp(2 * self.log_amplitude) - jnp.sum(v**2, axis=1), 0.0)
-        return backward(t, self.residual_std**2 * var_z, self.transform, self.scale)
+        return predict_from(self._state, x, variance, self.transform, degrees[self.mean])
 
     @property
     def jax_predict(self) -> Callable:
@@ -210,6 +212,22 @@ class GP:
         if single:
             return float(mean[0]), None if var is None else float(var[0])
         return mean, var
+
+
+def predict_from(arrays: dict, x, variance: bool, transform: str, degree: int):
+    """The mean and variance (``None`` without it) of a GP at points ``x`` of shape ``(n, d)``, from its arrays.
+
+    A pure JAX function of the arrays of `GP.prediction_arrays`, so that it can be
+    vmapped over the stacked arrays of several GPs.
+    """
+    u = (x - arrays["shift"]) @ arrays["whitening"].T
+    k_s = _kernel(u, arrays["u"], arrays["log_amplitude"], arrays["log_scales"])
+    t = basis(u, degree) @ arrays["coefficients"] + arrays["residual_std"] * (k_s @ arrays["alpha"])
+    if not variance:
+        return backward(t, 0.0, transform, arrays["scale"])[0], None
+    v = k_s @ arrays["chol_inv"].T  # (L^{-1} k_*)^T
+    var_z = jnp.maximum(jnp.exp(2 * arrays["log_amplitude"]) - jnp.sum(v**2, axis=1), 0.0)
+    return backward(t, arrays["residual_std"] ** 2 * var_z, transform, arrays["scale"])
 
 
 def fit_gp(x: ArrayLike, y: ArrayLike, settings: GPSettings = GPSettings()) -> GP:

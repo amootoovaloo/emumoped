@@ -20,7 +20,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from emumoped.config import GPSettings
-from emumoped.gp import GP, fit_gp
+from emumoped.gp import GP, degrees, fit_gp, predict_from
 
 log = logging.getLogger(__name__)
 
@@ -80,10 +80,29 @@ class Emulator:
         log.info("trained in %.0f s", time.perf_counter() - start)
         return cls(list(inputs), gps, {"settings": settings.to_dict()})
 
+    @cached_property
+    def _batches(self) -> list[tuple[np.ndarray, dict[str, np.ndarray], str, int]]:
+        """The GPs in batches of the same transform and mean function: their outputs, their stacked arrays."""
+        groups: dict[tuple, list[int]] = {}
+        for j, gp in enumerate(self.gps):
+            groups.setdefault((gp.transform, gp.mean, gp.x.shape, gp.coefficients.shape), []).append(j)
+        batches = []
+        for (transform, mean, _, _), outputs in groups.items():
+            arrays = [self.gps[j].prediction_arrays() for j in outputs]
+            stacked = {key: np.stack([a[key] for a in arrays]) for key in arrays[0]}
+            batches.append((np.array(outputs), stacked, transform, degrees[mean]))
+        return batches
+
     def _predict_rows(self, x, variance: bool = True):
-        pairs = [gp._predict_rows(x, variance) for gp in self.gps]
-        mean = jnp.stack([m for m, _ in pairs], axis=-1)
-        return mean, jnp.stack([v for _, v in pairs], axis=-1) if variance else None
+        # all the GPs of a batch at once: vmap over their stacked arrays
+        mean = jnp.zeros((x.shape[0], self.n_outputs))
+        var = jnp.zeros((x.shape[0], self.n_outputs))
+        for outputs, arrays, transform, degree in self._batches:
+            m, v = jax.vmap(lambda a: predict_from(a, x, variance, transform, degree))(arrays)  # (gps, n)
+            mean = mean.at[:, outputs].set(m.T)
+            if variance:
+                var = var.at[:, outputs].set(v.T)
+        return mean, var if variance else None
 
     @property
     def jax_predict(self) -> Callable:
@@ -92,6 +111,7 @@ class Emulator:
         The function takes one point of shape ``(d,)`` or points of shape ``(n, d)``,
         and returns two arrays of shape ``(p,)`` or ``(n, p)``.
         """
+        self._batches  # built now, outside any trace
 
         def predict(x):
             x = jnp.asarray(x)

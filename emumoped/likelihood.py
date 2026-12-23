@@ -6,7 +6,7 @@ marginalising over the emulator gives, exactly,
 
 $$
 \ln L(\boldsymbol{\theta}) = -\frac{1}{2}\sum_\alpha \left[\frac{(y_\alpha - \mu_\alpha)^2}{1 + \sigma_\alpha^2}
-+ \ln(1 + \sigma_\alpha^2)\right] + \text{const},
++ \ln(1 + \sigma_\alpha^2)\right] - \frac{p}{2}\ln 2\pi,
 $$
 
 which becomes the usual $-\tfrac{1}{2}\sum_\alpha (y_\alpha - \mu_\alpha)^2$ with the mean alone
@@ -16,9 +16,13 @@ full covariance $\boldsymbol{\Sigma}$, and
 
 $$
 \ln L = -\frac{1}{2}\left[\mathbf{r}^\top(\mathbf{I} + \boldsymbol{\Sigma})^{-1}\mathbf{r}
-+ \ln|\mathbf{I} + \boldsymbol{\Sigma}|\right] + \text{const},
++ \ln|\mathbf{I} + \boldsymbol{\Sigma}|\right] - \frac{p}{2}\ln 2\pi,
 \qquad \mathbf{r} = \mathbf{y} - \boldsymbol{\mu}.
 $$
+
+Both are normalised, with the constant $-\frac{p}{2}\ln 2\pi$ of $p$ compressed numbers, so that
+the log-posterior of a chain, with the normalised prior, is $\ln[L(\boldsymbol{\theta})\pi(\boldsymbol{\theta})]$,
+and its evidence needs nothing added.
 """
 
 from collections.abc import Callable
@@ -33,7 +37,7 @@ from emumoped.priors import Prior
 
 
 def log_likelihood(data, mean, variance=None):
-    """Log-likelihood of compressed data, up to a constant; NumPy or JAX arrays.
+    """Log-likelihood of compressed data, normalised; NumPy or JAX arrays.
 
     Args:
         data: The compressed data, of shape ``(p,)``.
@@ -47,13 +51,14 @@ def log_likelihood(data, mean, variance=None):
     """
     xp = jnp if any(isinstance(a, jax.Array) for a in (data, mean, variance)) else np  # NumPy stays in double
     residual = data - mean
+    constant = 0.5 * residual.shape[-1] * np.log(2 * np.pi)
     if variance is None:
-        return -0.5 * xp.sum(residual**2, axis=-1)
+        return -0.5 * xp.sum(residual**2, axis=-1) - constant
     if variance.ndim == xp.ndim(mean):  # one variance per compressed number
-        return -0.5 * xp.sum(residual**2 / (1.0 + variance) + xp.log1p(variance), axis=-1)
+        return -0.5 * xp.sum(residual**2 / (1.0 + variance) + xp.log1p(variance), axis=-1) - constant
     total = variance + xp.eye(variance.shape[-1])  # a covariance: I + Sigma
     solved = xp.linalg.solve(total, residual[..., None])[..., 0]
-    return -0.5 * (xp.sum(residual * solved, axis=-1) + xp.linalg.slogdet(total)[1])
+    return -0.5 * (xp.sum(residual * solved, axis=-1) + xp.linalg.slogdet(total)[1]) - constant
 
 
 @dataclass
@@ -84,7 +89,7 @@ class Posterior:
     label: str = ""
 
     def log_prob(self, theta: ArrayLike) -> np.ndarray:
-        """Log-posterior, up to a constant, of points of shape ``(n, p)``; ``-inf`` outside the prior."""
+        r"""Log-posterior $\ln[L\pi]$, normalised, of points of shape ``(n, p)``; ``-inf`` outside the prior."""
         theta = np.atleast_2d(np.asarray(theta, dtype=float))
         lp = np.asarray(self.prior.log_prob(theta))
         inside = np.isfinite(lp)

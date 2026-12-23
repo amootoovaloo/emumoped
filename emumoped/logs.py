@@ -115,3 +115,12 @@ def table(title: str, columns: list[str], rows: list[list]) -> Table:
     for row in rows:
         t.add_row(*[str(v) for v in row])
     return t
+
+
+def duration(seconds: float) -> str:
+    """A duration such as ``42 s``, ``12 min`` or ``2.5 h``."""
+    if seconds < 90:
+        return f"{seconds:.0f} s"
+    if seconds < 5400:
+        return f"{seconds / 60:.0f} min"
+    return f"{seconds / 3600:.1f} h"

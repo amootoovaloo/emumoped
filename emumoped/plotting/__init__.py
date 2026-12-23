@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from getdist import MCSamples, plots
 
-from emumoped.sampling import Chain
+from emumoped.chain import Chain, WeightedSamples
 
 style_file = Path(__file__).with_name("emumoped.mplstyle")
 
@@ -133,8 +133,8 @@ def _quiet_getdist():
 
 
 def triangle(
-    reference: Chain | None,
-    others: list[Chain],
+    reference: Chain | WeightedSamples | None,
+    others: list[Chain | WeightedSamples],
     names: list[str] | None = None,
     width: float = 7.0,
     ranges: dict[str, tuple[float, float]] | None = None,
@@ -164,7 +164,7 @@ def triangle(
     sets = ([reference] if reference is not None else []) + list(others)
     names = names or sets[0].names
 
-    def samples(c: Chain) -> MCSamples:
+    def samples(c: Chain | WeightedSamples) -> MCSamples:
         idx = [c.names.index(n) for n in names]
         with contextlib.redirect_stdout(io.StringIO()):  # getdist prints "Removed no burn in"
             return MCSamples(

@@ -1,7 +1,16 @@
 import numpy as np
 import pytest
 
-from emumoped import Chain, SamplerSettings, gelman_rubin, importance_sample, log_evidence, sample
+from emumoped import (
+    Chain,
+    SamplerSettings,
+    WeightedSamples,
+    gelman_rubin,
+    importance_sample,
+    log_evidence,
+    read_samples,
+    sample,
+)
 
 
 def gaussian(points):
@@ -67,23 +76,30 @@ def test_a_chain_knows_its_gelman_rubin():
     assert chain.gelman_rubin() == pytest.approx(chain.info["gelman_rubin"])
 
 
-def normal_chain(n=20000, scale=1.0, seed=0):
-    """Independent samples of a normal of width ``scale``, as a chain of equal weights."""
-    samples = scale * np.random.default_rng(seed).standard_normal((n, 2))
-    return Chain(["a", "b"], samples, -0.5 * np.sum((samples / scale) ** 2, axis=1), "proposal")
+def normal(points, scale=1.0):
+    """A normalised normal of width ``scale`` in two dimensions: its evidence is 1."""
+    return -0.5 * np.sum((points / scale) ** 2, axis=1) - np.log(2 * np.pi * scale**2)
+
+
+def normal_chain(n=20000, scale=1.0, seed=0, walkers=8):
+    """Independent samples of a normal of width ``scale``, as a chain of MCMC of ``walkers`` walkers."""
+    by_walker = scale * np.random.default_rng(seed).standard_normal((n // walkers, walkers, 2))
+    log_prob = normal(by_walker.reshape(-1, 2), scale).reshape(-1, walkers)
+    return Chain(["a", "b"], by_walker, log_prob, "proposal", {"settings": {"walkers": walkers}})
 
 
 def test_reweighting_to_the_same_posterior_keeps_equal_weights():
     chain = normal_chain()
-    same = importance_sample(chain, gaussian)
+    same = importance_sample(chain, normal)
     np.testing.assert_allclose(same.weights, 1 / len(chain))
     assert same.effective_sample_size() == pytest.approx(len(chain))
+    assert same.log_evidence() == pytest.approx(0.0, abs=0.1)
 
 
 def test_reweighting_moves_a_wide_proposal_to_a_shifted_target():
     chain = normal_chain(scale=2.0)
     shift = np.array([0.5, -0.3])
-    target = importance_sample(chain, lambda x: -0.5 * np.sum((x - shift) ** 2, axis=1), label="target")
+    target = importance_sample(chain, lambda x: normal(x - shift), label="target")
     np.testing.assert_allclose(target.mean(), shift, atol=0.03)
     np.testing.assert_allclose(target.std(), 1.0, atol=0.03)
     assert 0.2 * len(chain) < target.effective_sample_size() < 0.8 * len(chain)
@@ -91,17 +107,31 @@ def test_reweighting_moves_a_wide_proposal_to_a_shifted_target():
 
 def test_a_failed_target_gives_no_weight_and_thinning_takes_evenly_spaced_samples():
     chain = normal_chain(n=1000)
-    target = importance_sample(chain, lambda x: np.where(x[:, 0] > 0, gaussian(x), np.nan), samples=100)
+    target = importance_sample(chain, lambda x: np.where(x[:, 0] > 0, normal(x), np.nan), samples=100)
     assert len(target) == 100 and target.info["failed"] > 0
     assert np.all(target.weights[target.samples[:, 0] <= 0] == 0)
 
 
-def test_weights_are_saved_and_read(tmp_path):
-    target = importance_sample(normal_chain(n=500), lambda x: -0.5 * np.sum((x - 0.2) ** 2, axis=1))
+def test_chains_and_weighted_samples_are_saved_and_read(tmp_path):
+    chain = normal_chain(n=800)
+    chain.save(tmp_path / "chain.npz")
+    back = Chain.read(tmp_path / "chain.npz")
+    np.testing.assert_array_equal(back.walkers, chain.walkers)
+    assert back.gelman_rubin() == chain.gelman_rubin()
+    target = importance_sample(chain, lambda x: normal(x - 0.2))
     target.save(tmp_path / "weighted.npz")
-    back = Chain.read(tmp_path / "weighted.npz")
-    np.testing.assert_array_equal(back.weights, target.weights)
-    np.testing.assert_allclose(back.mean(), target.mean())
+    weighted = read_samples(tmp_path / "weighted.npz")
+    assert isinstance(weighted, WeightedSamples)
+    np.testing.assert_array_equal(weighted.weights, target.weights)
+    with pytest.raises(ValueError, match="weighted"):
+        Chain.read(tmp_path / "weighted.npz")
+
+
+def test_thinning_keeps_the_walkers():
+    chain = normal_chain(n=8000)
+    thinned = chain.thin(10)
+    assert thinned.walkers.shape == (100, 8, 2) and thinned.info["thinned"] == 10
+    np.testing.assert_array_equal(thinned.walkers[1], chain.walkers[10])
 
 
 def test_de_moves_sample_the_posterior_and_their_checkpoints_are_kept_apart(tmp_path):
@@ -124,16 +154,15 @@ def test_unknown_moves_are_refused():
 
 def test_independent_samples_give_the_evidence_and_correlated_ones_do_not():
     settings = SamplerSettings(steps=20000, walkers=8, spread=0.5, moves="de")
-    chain = sample(gaussian, start=np.zeros(2), settings=settings)
-    log_target = chain.log_prob - np.log(2 * np.pi)  # a normalised unit Gaussian: ln Z = 0
-    biased = log_evidence(chain.samples, log_target).value
+    chain = sample(normal, start=np.zeros(2), settings=settings)  # ln Z = 0
+    biased = log_evidence(chain.samples, chain.log_prob).value
     independent = chain.independent()
     assert independent.info["thinned"] >= 2 * max(chain.autocorrelation_time().values())
-    unbiased = log_evidence(independent.samples, independent.log_prob - np.log(2 * np.pi)).value
-    assert biased > 0.3 and abs(unbiased) < 0.15
+    assert biased > 0.3 and abs(chain.log_evidence()) < 0.15
 
 
-def test_the_evidence_ratio_of_importance_sampling():
-    chain = normal_chain(scale=2.0)  # log_prob of a normal of width 2: Z = 2 pi * 4
-    target = importance_sample(chain, gaussian)  # Z = 2 pi
-    assert target.info["log_evidence_ratio"] == pytest.approx(np.log(1 / 4), abs=0.03)
+def test_the_evidence_of_importance_sampling():
+    chain = normal_chain(scale=2.0)  # normalised: Z = 1
+    target = importance_sample(chain, gaussian)  # exp(-x^2 / 2): Z = 2 pi
+    assert target.info["log_evidence_ratio"] == pytest.approx(np.log(2 * np.pi), abs=0.03)
+    assert target.log_evidence() == pytest.approx(np.log(2 * np.pi), abs=0.1)

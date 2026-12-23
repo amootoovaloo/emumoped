@@ -6,9 +6,9 @@ from emumoped import Posterior, Prior, SamplerSettings, log_likelihood, sample
 
 def test_marginal_likelihood_is_the_gaussian_with_the_emulator_variance():
     y, m, v = np.array([0.3, -1.2, 2.0]), np.array([0.1, -1.0, 2.5]), np.array([0.2, 0.0, 1.5])
-    exact = stats.multivariate_normal(m, np.diag(1 + v)).logpdf(y) + 1.5 * np.log(2 * np.pi)
+    exact = stats.multivariate_normal(m, np.diag(1 + v)).logpdf(y)  # normalised
     assert np.isclose(log_likelihood(y, m, v), exact)
-    assert np.isclose(log_likelihood(y, m), -0.5 * np.sum((y - m) ** 2))
+    assert np.isclose(log_likelihood(y, m), stats.multivariate_normal(m, np.eye(3)).logpdf(y))
 
 
 def test_marginal_likelihood_with_a_full_covariance():
@@ -16,7 +16,7 @@ def test_marginal_likelihood_with_a_full_covariance():
     y, m = rng.standard_normal(4), rng.standard_normal((3, 4))
     a = rng.standard_normal((3, 4, 4))
     cov = 0.3 * a @ np.transpose(a, (0, 2, 1))
-    exact = [stats.multivariate_normal(m[i], np.eye(4) + cov[i]).logpdf(y) + 2 * np.log(2 * np.pi) for i in range(3)]
+    exact = [stats.multivariate_normal(m[i], np.eye(4) + cov[i]).logpdf(y) for i in range(3)]
     assert np.allclose(log_likelihood(y, m, cov), exact)
     diagonal = np.stack([np.diag(np.diag(c)) for c in cov])
     assert np.allclose(log_likelihood(y, m, diagonal), log_likelihood(y, m, np.diagonal(cov, axis1=1, axis2=2)))
