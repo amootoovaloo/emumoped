@@ -18,7 +18,6 @@ band powers, which carry the signal, and 24 BB band powers, a test of systematic
 import sys
 
 sys.path.insert(0, "../..")  # the repository, for the settings of the examples
-import json
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +26,6 @@ from emumoped.plotting import light_and_dark, triangle
 from examples.config import config
 
 data = Path("../data/kids450")
-summary = json.loads((data / "summary.json").read_text())
 chain_names = ("simulator", "emulator_mean", "emulator_marginal")
 chains = {n: emumoped.Chain.read(data / f"{n}.npz") for n in chain_names if (data / f"{n}.npz").exists()}
 s8 = {n: np.load(data / f"{n}_s8.npy")[:, 2] for n in chain_names if (data / f"{n}_s8.npy").exists()}
@@ -49,27 +47,15 @@ $C^{GG}$, $-C^{GI}$ and $C^{II}$, over seven parameters, and $A_\mathrm{IA}$ ent
 variances of the three terms add with the weights $1$, $A_\mathrm{IA}^2$ and $A_\mathrm{IA}^4$.
 The noise and the B modes are cheap, and exact.
 
-Emulating the 11 MOPED coefficients instead, one GP each over eight parameters, gave errors
-of 75% of the noise near the data; the three terms bring this below 1%.
+## Where to compress
 
-```{python}
-#| echo: false
-#| output: asis
-e = summary["errors"]
-print(f"Trained on {summary['training_points']} runs of CLASS on a Latin hypercube of the seven parameters, "
-      f"checked on {summary['test_points']} others of the eight (with $A_\\mathrm{{IA}}$), "
-      f"with a {summary['mean']} mean function. The error is that of the compressed coefficients, "
-      "as a percentage of their noise:\n")
-print("| | Median | Largest |")
-print("|---|--:|--:|")
-print(f"| Near the data (the closest {100 * config.kids.near_fraction:.0f}% of the test points) "
-      f"| **{100 * e['median_near_data']:.2f}%** | {100 * e['largest_near_data']:.0f}% |")
-print(f"| Band powers, relative | {100 * e['median_band_powers']:.2f}% | |")
-```
-
-Far from the data, in the corners of the prior, the error grows (to
-`{python} f"{e['largest']:.0f}"` times the noise at the worst test point), but the posterior there
-is negligible.
+MOPED takes the gradients of the model at a fiducial point, usually the best fit. KiDS-450
+alone hardly constrains $A_s$, $h$ and $A_\mathrm{bary}$, and its best fit is at the edge of
+the prior for them: a point far from most of the posterior, where the finite differences
+reach the edge. The compression is taken instead at the median of the posterior, which is
+inside the prior and typical of it.
+The emulator gives this median cheaply: it models the band powers themselves, so it samples
+the posterior of all 48 of them, uncompressed, before any compression.
 
 ## The posterior
 
@@ -135,7 +121,8 @@ CLASS on `{python} config.kids.processes` processes, shared by the walkers.
 ## Run it
 
 ```bash
-uv run --extra kids python -m examples.kids450.emulate     # best fit, MOPED, emulator
+uv run --extra kids python -m examples.kids450.emulate     # best fit, CLASS runs, emulator
+uv run --extra kids python -m examples.kids450.compress    # MOPED at the posterior median
 uv run --extra kids python -m examples.kids450.sample      # the three chains (hours)
 uv run --extra kids python -m examples.kids450.evidence    # S8 and the evidence
 ```

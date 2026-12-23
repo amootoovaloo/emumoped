@@ -110,6 +110,7 @@ class JLA:
     means: tuple[str, ...] = ("constant", "linear", "quadratic")
     sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=24)
     simulator_steps: int = 3000
+    fiducial_sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=44)
     step: float = 1e-5
     best_fit_evaluations: int = 4000
     best_fit_tolerance: float = 1e-8
@@ -189,6 +190,8 @@ class KiDS:
         means: The mean functions to try.
         sampler: Settings of emcee for the emulator.
         simulator_steps: Steps of emcee with the exact model (CLASS at every step).
+        fiducial_sampler: Settings of emcee for the posterior of the 48 band powers with
+            the emulator, whose median is the fiducial point of MOPED.
         processes: Number of processes that run CLASS in parallel. emcee moves half of the
             walkers at a time, so half of the walkers (22) runs CLASS once in each process;
             with fewer processes, the last points of each half-step wait for a second round.
@@ -227,6 +230,7 @@ class KiDS:
     means: tuple[str, ...] = ("linear", "quadratic")
     sampler: SamplerSettings = SamplerSettings(steps=10000, walkers=44, save_every=100)
     simulator_steps: int = 3000
+    fiducial_sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=44)
     processes: int = 22
     threads: int = 1
     step: float = 1e-3
