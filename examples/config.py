@@ -205,7 +205,6 @@ class KiDS:
             relative to each prior width.
         s8_samples: How many samples of each chain, evenly spaced, CLASS gives $\sigma_8$ for.
         evidence_samples: How many samples of each chain, evenly spaced, MCEvidence uses.
-        triangle: The parameters of the triangle plot.
         theory: How the band powers are computed.
     """
 
@@ -246,7 +245,6 @@ class KiDS:
     best_fit_step: float = 1e-4
     s8_samples: int = 5000
     evidence_samples: int = 20000
-    triangle: tuple[str, ...] = ("omega_cdm", "ln_As", "h", "A_bary", "A_IA")
     theory: KiDSTheory = KiDSTheory()
 
 

@@ -17,7 +17,7 @@ uv run --extra kids python -m examples.kids450.emulate       # best fit, CLASS r
 uv run --extra kids python -m examples.kids450.compress      # MOPED at the posterior median        (minutes)
 uv run --extra kids python -m examples.kids450.sample        # the emulator chain                   (about 10 min)
 uv run --extra kids python -m examples.kids450.importance    # the exact model, with CLASS          (about 15 min)
-uv run --extra kids python -m examples.kids450.plot          # the triangle plot of the chains so far
+uv run --extra kids python -m examples.kids450.plot          # the plane of S8 and Omega_m
 uv run --extra kids python -m examples.kids450.evidence      # S8 and the evidence
 ```
 
@@ -35,6 +35,6 @@ CLASS runs in `config.kids.processes` processes, with `config.kids.threads` thre
 |---|---|
 | `data/` | the band powers, covariances, band windows, redshift distributions and B-mode model of KiDS-450 |
 | `runs/` | written by the scripts: best fit, training set, emulator, compression and chains |
-| `figures/` | the triangle plot, light and dark |
+| `figures/` | the plane of $S_8$ and $\Omega_m$, light and dark |
 
 The settings are in [`examples/config.py`](../config.py) (`config.kids` and `config.kids.theory`). The [documentation](https://amootoovaloo.github.io/emumoped/examples/kids450.html) shows the results.

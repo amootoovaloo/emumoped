@@ -69,6 +69,10 @@ instead: CLASS runs at `{python} f"{config.kids.importance_samples:,}"` samples 
 emulator's chain, and each is weighted by the ratio of the exact posterior to the emulator's. The weighted samples are a
 sample of the exact posterior; if the emulator is right, the weights are nearly equal.
 
+Weak lensing measures $S_8 = \sigma_8\sqrt{\Omega_m/0.3}$ well and little else: most of the
+11 parameters fill their prior. The figure shows the plane of $S_8$ and $\Omega_m$, from CLASS at
+the same samples of the chain.
+
 ```{python}
 #| echo: false
 #| output: asis
@@ -94,11 +98,13 @@ else:
 #| echo: false
 #| renderings: [light, dark]
 if done:
-    shown = list(config.kids.triangle)
-    chains["exact_importance"].label, chains["emulator_mean"].label = "exact model", "emulator"
-    ranges = {n: r for n, r in emumoped.Prior(config.kids.prior).ranges().items() if n in shown}
-    light_and_dark(lambda: triangle(chains["exact_importance"], [chains["emulator_mean"]], names=shown,
-                                    width=6.5, ranges=ranges))
+    plane = {}  # Omega_m and S8 from CLASS, at the same samples; the exact model has their weights
+    for name, label in (("exact_importance", "exact model"), ("emulator_mean", "emulator")):
+        _, omega_m, s8_values = np.load(data / f"{name}_s8.npy").T
+        weights = chains[name].weights
+        plane[name] = emumoped.Chain(["omega_m", "S8"], np.column_stack([omega_m, s8_values]),
+                                     np.zeros(len(s8_values)), label, {}, weights)
+    light_and_dark(lambda: triangle(plane["exact_importance"], [plane["emulator_mean"]], width=4.5))
 ```
 
 ## $S_8$, speed and evidence
