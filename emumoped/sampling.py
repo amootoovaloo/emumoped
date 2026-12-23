@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Chain:
-    """Samples of a posterior, with their log-posterior.
+    """Samples of a posterior, with their log-posterior, and their weights if they have some.
 
     Attributes:
         names: Names of the parameters, one per column of ``samples``.
@@ -27,6 +27,8 @@ class Chain:
         log_prob: The log-posterior of each sample, up to a constant, of shape ``(n,)``.
         label: Name of the chain, for figures.
         info: How the chain was made: the sampler, its settings and the time taken.
+        weights: The weight of each sample, summing to 1, as from `importance_sample`;
+            ``None`` for equal weights, as from MCMC.
     """
 
     names: list[str]
@@ -34,17 +36,24 @@ class Chain:
     log_prob: np.ndarray
     label: str = ""
     info: dict = field(default_factory=dict)
+    weights: np.ndarray | None = None
 
     def __len__(self) -> int:
         return len(self.samples)
 
     def mean(self) -> np.ndarray:
-        """Mean of each parameter."""
-        return self.samples.mean(axis=0)
+        """Mean of each parameter (weighted, if the samples have weights)."""
+        return np.average(self.samples, axis=0, weights=self.weights)
 
     def std(self) -> np.ndarray:
-        """Standard deviation of each parameter."""
-        return self.samples.std(axis=0)
+        """Standard deviation of each parameter (weighted, if the samples have weights)."""
+        return np.sqrt(np.average((self.samples - self.mean()) ** 2, axis=0, weights=self.weights))
+
+    def effective_sample_size(self) -> float:
+        r"""$(\sum_i w_i)^2 / \sum_i w_i^2$: the number of samples of equal weight that are worth as much."""
+        if self.weights is None:
+            return float(len(self))
+        return float(self.weights.sum() ** 2 / np.sum(self.weights**2))
 
     def gelman_rubin(self) -> dict[str, float]:
         r"""The split $\hat{R}$ of each parameter, with the walkers as the chains (see `gelman_rubin`).
@@ -54,21 +63,85 @@ class Chain:
         """
         if "thinned" in self.info:
             raise ValueError("the walkers of a thinned chain are mixed: use the R-hat of the full chain")
+        if self.weights is not None:
+            raise ValueError("R-hat is for the walkers of MCMC, not for weighted samples")
         walkers = self.info["settings"]["walkers"] or 4 * len(self.names)
         by_walker = self.samples.reshape(-1, walkers, len(self.names))  # (steps, walkers, p)
         return dict(zip(self.names, gelman_rubin(by_walker).tolist()))
 
     def save(self, path: str | Path) -> None:
         """Write the chain to a ``.npz`` file."""
-        np.savez_compressed(path, names=np.array(self.names), samples=self.samples, log_prob=self.log_prob,
-                            label=np.array(self.label), info=np.array(json.dumps(self.info)))  # fmt: skip
+        arrays: dict[str, np.ndarray] = {"names": np.array(self.names), "samples": self.samples,
+                                         "log_prob": self.log_prob, "label": np.array(self.label),
+                                         "info": np.array(json.dumps(self.info))}  # fmt: skip
+        if self.weights is not None:
+            arrays["weights"] = self.weights
+        np.savez_compressed(path, allow_pickle=False, **arrays)
 
     @classmethod
     def read(cls, path: str | Path) -> "Chain":
         """Read a chain written by `save`."""
         with np.load(path, allow_pickle=False) as f:
+            weights = f["weights"] if "weights" in f.files else None
             return cls([str(n) for n in f["names"]], f["samples"], f["log_prob"], str(f["label"]),
-                       json.loads(str(f["info"])))  # fmt: skip
+                       json.loads(str(f["info"])), weights)  # fmt: skip
+
+
+def importance_sample(
+    chain: Chain,
+    log_target: Callable,
+    samples: int | None = None,
+    label: str = "",
+) -> Chain:
+    r"""The samples of a chain, reweighted to another posterior.
+
+    The chain is a sample of its own posterior $q$ (its ``log_prob``); weights
+    $w_i \propto p(\boldsymbol{\theta}_i)/q(\boldsymbol{\theta}_i)$ make it a sample of the
+    target $p$. This checks an emulator with the exact model run only on (a thinned part
+    of) its chain, instead of a whole chain of the exact model. If the two posteriors
+    agree, the weights are nearly equal and the effective sample size is close to the
+    number of samples; where the target has mass that the chain missed, it falls.
+
+    Args:
+        chain: A chain of equal weights, such as that of an emulator.
+        log_target: Function of points of shape ``(n, p)`` returning the target
+            log-posterior, up to a constant, such as the `Posterior` of the exact model;
+            ``-inf`` or NaN (where the model fails) gives a weight of 0.
+        samples: How many samples of the chain to reweight, evenly spaced in it; all of
+            them by default.
+        label: Name of the reweighted chain, for figures.
+
+    Returns:
+        The samples, with the target log-posterior and the weights; ``info`` has the
+        effective sample size and the largest weight.
+
+    Example:
+        ```python
+        exact = emumoped.importance_sample(emulated, exact_posterior.log_prob, samples=5000)
+        exact.effective_sample_size(), exact.mean(), exact.std()
+        ```
+    """
+    if chain.weights is not None:
+        raise ValueError("reweight a chain of equal weights")
+    every = max(len(chain) // samples, 1) if samples else 1
+    points, log_q = chain.samples[::every][:samples], chain.log_prob[::every][:samples]
+    log_label = label or "the target"
+    log.info("importance sampling %s: %d samples of %s", log_label, len(points), chain.label or "the chain")
+    t0 = time.perf_counter()
+    log_p = np.asarray(log_target(points), dtype=float)
+    seconds = time.perf_counter() - t0
+    log_w = np.where(np.isfinite(log_p), log_p - log_q, -np.inf)
+    if not np.isfinite(log_w).any():
+        raise RuntimeError("the target is zero (or failed) at every sample")
+    weights = np.exp(log_w - log_w.max())
+    weights /= weights.sum()
+    info = {"proposal": chain.label, "samples": len(points), "seconds": seconds,
+            "failed": int(np.sum(~np.isfinite(log_p))), "largest_weight": float(weights.max())}  # fmt: skip
+    result = Chain(chain.names, points, log_p, label, info, weights)
+    info["effective_sample_size"] = result.effective_sample_size()
+    log.info("%s: effective sample size %.0f of %d, in %s", log_label, result.info["effective_sample_size"],
+             len(points), _duration(seconds))  # fmt: skip
+    return result
 
 
 def gelman_rubin(samples: ArrayLike) -> np.ndarray:

@@ -28,7 +28,7 @@ from examples.config import config
 
 data = Path("../data/kids450")
 summary = json.loads((data / "summary.json").read_text())
-chain_names = ("simulator", "emulator_mean", "emulator_marginal")
+chain_names = ("exact_importance", "emulator_mean", "emulator_marginal")
 chains = {n: emumoped.Chain.read(data / f"{n}.npz") for n in chain_names if (data / f"{n}.npz").exists()}
 s8 = {n: np.load(data / f"{n}_s8.npy")[:, 2] for n in chain_names if (data / f"{n}_s8.npy").exists()}
 done = len(chains) == len(chain_names)
@@ -61,8 +61,12 @@ the posterior of all 48 of them, uncompressed, before any compression.
 
 ## The posterior
 
-Three chains of emcee, with the same compressed likelihood: CLASS at every step, the mean of
-the emulator, and the emulator with its uncertainty marginalised.
+Two chains of emcee, with the same compressed likelihood: the mean of the emulator, and the
+emulator with its uncertainty marginalised. A chain of CLASS at every step would need days to
+converge, so the exact model is checked by importance sampling instead: CLASS runs at
+`{python} f"{config.kids.importance_samples:,}"` samples of the marginalised chain, and each is
+weighted by the ratio of the exact posterior to the emulator's. The weighted samples are a
+sample of the exact posterior; if the emulator is right, the weights are nearly equal.
 
 ```{python}
 #| echo: false
@@ -73,7 +77,7 @@ else:
     labels = {"omega_cdm": "$\\omega_\\mathrm{cdm}$", "omega_b": "$\\omega_b$", "ln_As": "$\\ln(10^{10}A_s)$",
               "n_s": "$n_s$", "h": "$h$", "A_bary": "$A_\\mathrm{bary}$", "m_nu": "$\\sum m_\\nu$",
               "A_IA": "$A_\\mathrm{IA}$", "A_n1": "$A_{n,1}$", "A_n2": "$A_{n,2}$", "A_n3": "$A_{n,3}$"}
-    exact = chains["simulator"]
+    exact = chains["exact_importance"]
     rows = ["| | Exact model | Emulator, mean | Emulator, marginalised |", "|---|--:|--:|--:|"]
     for i, n in enumerate(exact.names):
         cells = [f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
@@ -90,10 +94,10 @@ else:
 #| renderings: [light, dark]
 if done:
     shown = list(config.kids.triangle)
-    chains["simulator"].label, chains["emulator_marginal"].label = "exact model", "emulator"
+    chains["exact_importance"].label, chains["emulator_marginal"].label = "exact model", "emulator"
     ranges = {n: r for n, r in emumoped.Prior(config.kids.prior).ranges().items() if n in shown}
-    light_and_dark(lambda: triangle(chains["simulator"], [chains["emulator_marginal"]], names=shown, width=6.5,
-                                    ranges=ranges))
+    light_and_dark(lambda: triangle(chains["exact_importance"], [chains["emulator_marginal"]], names=shown,
+                                    width=6.5, ranges=ranges))
 ```
 
 ## $S_8$, speed and evidence
@@ -104,32 +108,43 @@ if done:
 if not done:
     print("::: {.callout-note}\nThe chains are running; this section fills in when they finish.\n:::")
 else:
-    p = len(chains["simulator"].names)
-    rows = ["| | $S_8$ | Time per evaluation | $\\ln Z$ (MCEvidence) | Largest $\\hat{R}$ |", "|---|--:|--:|--:|--:|"]
+    p = len(exact.names)
+    rows = ["| | $S_8$ | Time per evaluation | $\\ln Z$ (MCEvidence) | Convergence |", "|---|--:|--:|--:|--:|"]
     for name, label in zip(chain_names, ("Exact model", "Emulator, mean", "Emulator, marginalised")):
         c = chains[name]
-        s = c.info["settings"]
-        ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
-        z = emumoped.log_evidence(c.samples[::2], c.log_prob[::2] - 0.5 * p * np.log(2 * np.pi), split=True)
-        s8_cell = f"{s8[name].mean():.3f} ± {s8[name].std():.3f}" if name in s8 else "–"
-        r_hat = max(summary["gelman_rubin"][name].values())
-        rows.append(f"| {label} | {s8_cell} | {ms:.1f} ms | {z.value:.2f} | {r_hat:.4f} |")
+        if c.weights is None:
+            s = c.info["settings"]
+            ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
+            convergence = f"$\\hat{{R}}$ = {max(summary['gelman_rubin'][name].values()):.4f}"
+        else:
+            ms = 1e3 * c.info["seconds"] / c.info["samples"]
+            convergence = f"{c.effective_sample_size():,.0f} of {len(c):,} effective"
+        weights = c.weights if c.weights is not None and len(c.weights) == len(s8.get(name, [])) else None
+        if name in s8:
+            mean = np.average(s8[name], weights=weights)
+            s8_cell = f"{mean:.3f} ± {np.sqrt(np.average((s8[name] - mean) ** 2, weights=weights)):.3f}"
+        else:
+            s8_cell = "–"
+        z = emumoped.log_evidence(c.samples, c.log_prob - 0.5 * p * np.log(2 * np.pi), c.weights, split=True)
+        rows.append(f"| {label} | {s8_cell} | {ms:.1f} ms | {z.value:.2f} | {convergence} |")
     print("\n".join(rows))
 ```
 
 $S_8 = \sigma_8\sqrt{\Omega_m/0.3}$ needs $\sigma_8$, which the emulator does not give: CLASS
-computes it for a thinned set of the samples. The time per evaluation of the exact model is
-CLASS on `{python} config.kids.processes` processes, shared by the walkers. $\hat{R}$ is the
-split Gelman–Rubin statistic, with the walkers as the chains: the largest of the 11
-parameters, converged below 1.01.
+computes it at `{python} f"{config.kids.s8_samples:,}"` samples of each chain. The time per
+evaluation of the exact model is CLASS on `{python} config.kids.processes` processes. The
+emulator chains have converged when $\hat{R}$, the split Gelman–Rubin statistic with the walkers
+as the chains (the largest of the 11 parameters), is below 1.01; the exact model, when most of
+its samples are effective.
 
 ## Run it
 
 ```bash
-uv run --extra kids python -m examples.kids450.emulate     # best fit, CLASS runs, emulator
-uv run --extra kids python -m examples.kids450.compress    # MOPED at the posterior median
-uv run --extra kids python -m examples.kids450.sample      # the three chains (hours)
-uv run --extra kids python -m examples.kids450.evidence    # S8 and the evidence
+uv run --extra kids python -m examples.kids450.emulate       # best fit, CLASS runs, emulator
+uv run --extra kids python -m examples.kids450.compress      # MOPED at the posterior median
+uv run --extra kids python -m examples.kids450.sample        # the two emulator chains
+uv run --extra kids python -m examples.kids450.importance    # the exact model, with CLASS
+uv run --extra kids python -m examples.kids450.evidence      # S8 and the evidence
 ```
 
 The chains are saved as they run, so a run that stops resumes where it was. The settings are

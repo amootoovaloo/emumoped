@@ -1,7 +1,7 @@
 """Copy what the documentation shows from the runs of the examples.
 
-    uv run python -m examples.jla.sample        # first: the chains
-    uv run python -m tools.make_docs_data
+    uv run python -m examples.jla.sample                       # first: the chains
+    uv run --extra kids python -m tools.make_docs_data         # CLASS, for the KiDS-450 model
 
 Writes docs/data/jla/ and docs/data/kids450/: the three chains of each, thinned, and the
 emulator's training and test errors (for KiDS-450 also the best fit, and S8 once
@@ -20,17 +20,20 @@ from emumoped import Chain, Compression, Emulator
 from emumoped.logs import enable_logging
 from examples.config import config
 from examples.kids450.emulate import emulator_errors
+from examples.kids450.sample import chain_names as kids_chains
 
 log = logging.getLogger(__name__)
 
-thin = 5
+docs_samples = 50000  # per chain: smooth figures, small files
 chain_names = ("simulator", "emulator_mean", "emulator_marginal")
 
 
 def thinned(chain: Chain) -> Chain:
-    """Every ``thin``-th sample of a chain."""
+    """About ``docs_samples`` samples of a chain, evenly spaced."""
+    thin = max(len(chain) // docs_samples, 1)
+    weights = None if chain.weights is None else chain.weights[::thin] / chain.weights[::thin].sum()
     return Chain(chain.names, chain.samples[::thin], chain.log_prob[::thin], chain.label,
-                 {**chain.info, "thinned": thin})  # fmt: skip
+                 {**chain.info, "thinned": thin}, weights)  # fmt: skip
 
 
 def copy_jla() -> dict[str, Chain]:
@@ -65,12 +68,16 @@ def copy_kids() -> None:
                    "mean": emulator.info.get("mean"), "errors": errors}  # fmt: skip
     with np.load(runs / "best_fit.npz") as f:
         summary["best_fit"] = dict(zip([str(n) for n in f["names"]], f["best_fit"].tolist()))
-    summary["gelman_rubin"] = {}
-    for name in chain_names:
+    summary["gelman_rubin"], summary["effective_sample_size"] = {}, {}
+    for name in kids_chains:
         if (runs / f"{name}.npz").exists():
             full = Chain.read(runs / f"{name}.npz")
-            summary["gelman_rubin"][name] = full.gelman_rubin()
-            thinned(full).save(out / f"{name}.npz")
+            if full.weights is None:
+                summary["gelman_rubin"][name] = full.gelman_rubin()
+                thinned(full).save(out / f"{name}.npz")
+            else:  # the importance samples: a few thousand already
+                summary["effective_sample_size"][name] = full.effective_sample_size()
+                full.save(out / f"{name}.npz")
         if (runs / f"{name}_s8.npy").exists():
             np.save(out / f"{name}_s8.npy", np.load(runs / f"{name}_s8.npy"))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))

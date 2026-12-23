@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from emumoped import SamplerSettings, gelman_rubin, sample
+from emumoped import Chain, SamplerSettings, gelman_rubin, importance_sample, sample
 
 
 def gaussian(points):
@@ -65,3 +65,40 @@ def test_a_chain_knows_its_gelman_rubin():
     chain = sample(gaussian, start=np.zeros(2), settings=SamplerSettings(steps=400, walkers=8, spread=0.5))
     assert set(chain.gelman_rubin()) == {"p0", "p1"}
     assert chain.gelman_rubin() == pytest.approx(chain.info["gelman_rubin"])
+
+
+def normal_chain(n=20000, scale=1.0, seed=0):
+    """Independent samples of a normal of width ``scale``, as a chain of equal weights."""
+    samples = scale * np.random.default_rng(seed).standard_normal((n, 2))
+    return Chain(["a", "b"], samples, -0.5 * np.sum((samples / scale) ** 2, axis=1), "proposal")
+
+
+def test_reweighting_to_the_same_posterior_keeps_equal_weights():
+    chain = normal_chain()
+    same = importance_sample(chain, gaussian)
+    np.testing.assert_allclose(same.weights, 1 / len(chain))
+    assert same.effective_sample_size() == pytest.approx(len(chain))
+
+
+def test_reweighting_moves_a_wide_proposal_to_a_shifted_target():
+    chain = normal_chain(scale=2.0)
+    shift = np.array([0.5, -0.3])
+    target = importance_sample(chain, lambda x: -0.5 * np.sum((x - shift) ** 2, axis=1), label="target")
+    np.testing.assert_allclose(target.mean(), shift, atol=0.03)
+    np.testing.assert_allclose(target.std(), 1.0, atol=0.03)
+    assert 0.2 * len(chain) < target.effective_sample_size() < 0.8 * len(chain)
+
+
+def test_a_failed_target_gives_no_weight_and_thinning_takes_evenly_spaced_samples():
+    chain = normal_chain(n=1000)
+    target = importance_sample(chain, lambda x: np.where(x[:, 0] > 0, gaussian(x), np.nan), samples=100)
+    assert len(target) == 100 and target.info["failed"] > 0
+    assert np.all(target.weights[target.samples[:, 0] <= 0] == 0)
+
+
+def test_weights_are_saved_and_read(tmp_path):
+    target = importance_sample(normal_chain(n=500), lambda x: -0.5 * np.sum((x - 0.2) ** 2, axis=1))
+    target.save(tmp_path / "weighted.npz")
+    back = Chain.read(tmp_path / "weighted.npz")
+    np.testing.assert_array_equal(back.weights, target.weights)
+    np.testing.assert_allclose(back.mean(), target.mean())

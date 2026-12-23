@@ -189,7 +189,8 @@ class KiDS:
             ``means`` by the error on the test points.
         means: The mean functions to try.
         sampler: Settings of emcee for the emulator.
-        simulator_steps: Steps of emcee with the exact model (CLASS at every step).
+        importance_samples: How many samples of the marginalised chain CLASS reweights,
+            to check the emulator (examples.kids450.importance).
         fiducial_sampler: Settings of emcee for the posterior of the 48 band powers with
             the emulator, whose median is the fiducial point of MOPED.
         processes: Number of processes that run CLASS in parallel. emcee moves half of the
@@ -200,7 +201,8 @@ class KiDS:
         step: Step of the finite differences of MOPED, relative to each prior width.
         best_fit_step: Step of the finite differences of the search for the best fit,
             relative to each prior width.
-        evidence_thin: Every how many samples are used for $S_8$ and MCEvidence.
+        s8_samples: How many samples of each chain, evenly spaced, CLASS gives $\sigma_8$ for.
+        evidence_samples: How many samples of each chain, evenly spaced, MCEvidence uses.
         triangle: The parameters of the triangle plot.
         theory: How the band powers are computed.
     """
@@ -229,14 +231,16 @@ class KiDS:
     near_fraction: float = 0.2
     gp: GPSettings = GPSettings(restarts=2, transform="log")
     means: tuple[str, ...] = ("linear", "quadratic")
-    sampler: SamplerSettings = SamplerSettings(steps=10000, walkers=44, save_every=100)
-    simulator_steps: int = 3000
-    fiducial_sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=44)
+    # the autocorrelation time is about 300 steps: 70000 steps with 10% burn-in give R-hat below 1.01
+    sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1, save_every=1000)
+    importance_samples: int = 5000
+    fiducial_sampler: SamplerSettings = SamplerSettings(steps=70000, walkers=44, burn_in=0.1)
     processes: int = 22
     threads: int = 1
     step: float = 1e-3
     best_fit_step: float = 1e-4
-    evidence_thin: int = 20
+    s8_samples: int = 5000
+    evidence_samples: int = 20000
     triangle: tuple[str, ...] = ("omega_cdm", "ln_As", "h", "A_bary", "A_IA")
     theory: KiDSTheory = KiDSTheory()
 

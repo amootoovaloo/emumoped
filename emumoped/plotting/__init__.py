@@ -157,6 +157,7 @@ def triangle(
         with contextlib.redirect_stdout(io.StringIO()):  # getdist prints "Removed no burn in"
             return MCSamples(
                 samples=c.samples[:, idx],
+                weights=c.weights,
                 names=names,
                 labels=[plot_settings.labels.get(n, n) for n in names],
                 label=c.label,

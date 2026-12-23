@@ -13,17 +13,19 @@ The EE band powers are $C^{GG} + A_\mathrm{IA} C^{GI} + A_\mathrm{IA}^2 C^{II}$.
 This example needs CLASS, from the `kids` extra. From the root of the repository:
 
 ```bash
-uv run --extra kids python -m examples.kids450.emulate     # best fit, CLASS runs, the emulator   (about 30 min)
-uv run --extra kids python -m examples.kids450.compress    # MOPED at the posterior median        (about 15 min)
-uv run --extra kids python -m examples.kids450.sample      # the three chains                     (hours)
-uv run --extra kids python -m examples.kids450.plot        # the triangle plot of the chains so far
-uv run --extra kids python -m examples.kids450.evidence    # S8 and the evidence
+uv run --extra kids python -m examples.kids450.emulate       # best fit, CLASS runs, the emulator   (about 30 min)
+uv run --extra kids python -m examples.kids450.compress      # MOPED at the posterior median        (minutes)
+uv run --extra kids python -m examples.kids450.sample        # the two emulator chains              (about 1.5 h)
+uv run --extra kids python -m examples.kids450.importance    # the exact model, with CLASS          (about 15 min)
+uv run --extra kids python -m examples.kids450.plot          # the triangle plot of the chains so far
+uv run --extra kids python -m examples.kids450.evidence      # S8 and the evidence
 ```
 
 - **`emulate`** finds the best fit of the 48 band powers, runs CLASS on a Latin hypercube, and trains the emulator.
 - **`compress`** samples the 48 band powers with the emulator and takes the MOPED vectors at the median of that posterior. The best fit sits at the edge of the prior for some parameters, so it is a poor place to compress.
-- **`sample`** runs the mean emulator, then the marginalised emulator (minutes), then CLASS at every step (hours). Each chain is written when it finishes, so `plot` can draw the emulator chains before the exact one is done. Each chain is also saved as it runs, so a run that stops resumes where it was.
-- **`evidence`** runs CLASS for $\sigma_8$ on a thinned set of the samples.
+- **`sample`** runs the mean emulator (minutes), then the marginalised emulator. Each chain is written when it finishes, so `plot` can draw the first before the second is done. Each chain is also saved as it runs, so a run that stops resumes where it was.
+- **`importance`** checks the emulator with the exact model. A chain of CLASS at every step would need days to converge, so CLASS runs at a few thousand samples of the marginalised chain instead. Each sample is weighted by the ratio of the exact posterior to the emulator's, which gives a sample of the exact posterior. Nearly equal weights, and so an effective sample size close to the number of samples, mean that the emulator is right.
+- **`evidence`** runs CLASS for $\sigma_8$ at evenly spaced samples of each chain, and MCEvidence for the evidence.
 
 CLASS runs in `config.kids.processes` processes, with `config.kids.threads` threads each. Set them for your machine.
 
