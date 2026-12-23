@@ -3,8 +3,11 @@
     uv run python -m examples.jla.sample        # first: the chains
     uv run python -m tools.make_docs_data
 
-Writes docs/data/jla/ (the three chains, thinned, and the emulator's training and test
-errors). The documentation then builds without running the examples again.
+Writes docs/data/jla/ and docs/data/kids450/: the three chains of each, thinned, and the
+emulator's training and test errors (for KiDS-450 also the best fit, and S8 once
+examples.kids450.evidence has run). The KiDS-450 chains are copied once they exist, so
+the page shows the emulator before them. The documentation then builds without running
+the examples again.
 """
 
 import json
@@ -13,14 +16,21 @@ import sys
 
 import numpy as np
 
-from emumoped import Chain, Emulator
+from emumoped import Chain, Compression, Emulator
 from emumoped.logs import enable_logging
 from examples.config import config
+from examples.kids450.emulate import emulator_errors
 
 log = logging.getLogger(__name__)
 
 thin = 5
 chain_names = ("simulator", "emulator_mean", "emulator_marginal")
+
+
+def thinned(chain: Chain) -> Chain:
+    """Every ``thin``-th sample of a chain."""
+    return Chain(chain.names, chain.samples[::thin], chain.log_prob[::thin], chain.label,
+                 {**chain.info, "thinned": thin})  # fmt: skip
 
 
 def copy_jla() -> dict[str, Chain]:
@@ -29,11 +39,8 @@ def copy_jla() -> dict[str, Chain]:
     out.mkdir(parents=True, exist_ok=True)
     chains = {}
     for name in chain_names:
-        chain = Chain.read(runs / f"{name}.npz")
-        thinned = Chain(chain.names, chain.samples[::thin], chain.log_prob[::thin], chain.label,
-                        {**chain.info, "thinned": thin})  # fmt: skip
-        thinned.save(out / f"{name}.npz")
-        chains[name] = thinned
+        chains[name] = thinned(Chain.read(runs / f"{name}.npz"))
+        chains[name].save(out / f"{name}.npz")
     emulator = Emulator.read(runs / "emulator.npz")
     with np.load(runs / "training.npz") as f:
         summary = {"training_points": int(len(f["x_train"])), "test_points": int(len(f["x_test"])),
@@ -44,10 +51,32 @@ def copy_jla() -> dict[str, Chain]:
     return chains
 
 
+def copy_kids() -> None:
+    """The summary of the KiDS-450 emulator and best fit, and the chains and S8 when they exist."""
+    runs, out = config.paths.kids_runs, config.paths.root / "docs" / "data" / "kids450"
+    out.mkdir(parents=True, exist_ok=True)
+    emulator = Emulator.read(runs / "emulator.npz")
+    compression = Compression.read(runs / "compression.npz")
+    with np.load(runs / "training.npz") as f:
+        errors = emulator_errors(emulator, compression, f["x_test"], f["terms_test"])
+        summary = {"training_points": int(len(f["x_train"])), "test_points": int(len(f["x_test"])),
+                   "mean": emulator.info.get("mean"), "errors": errors}  # fmt: skip
+    with np.load(runs / "best_fit.npz") as f:
+        summary["best_fit"] = dict(zip([str(n) for n in f["names"]], f["best_fit"].tolist()))
+    (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    for name in chain_names:
+        if (runs / f"{name}.npz").exists():
+            thinned(Chain.read(runs / f"{name}.npz")).save(out / f"{name}.npz")
+        if (runs / f"{name}_s8.npy").exists():
+            np.save(out / f"{name}_s8.npy", np.load(runs / f"{name}_s8.npy"))
+    log.info("wrote the KiDS-450 data of the documentation to %s", out)
+
+
 def main() -> int:
     """Copy the data of the documentation."""
     enable_logging(everything=True, file=config.paths.log_file("tools.make_docs_data"))
     copy_jla()
+    copy_kids()
     return 0
 
 

@@ -58,6 +58,7 @@ p > .em-ptype:only-child code { margin-left: 0; }
 /* ---------- text: justified, hyphenated ---------- */
 main.content p, main.content li, main.content dd { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 main.content td p, main.content .em-card-text, main.content .callout-title-container { text-align: left; hyphens: manual; }
+main.content code { hyphens: manual; -webkit-hyphens: manual; }   /* never break a name with a hyphen */
 main.content p.em-lead { text-align: center; hyphens: manual; }
 
 /* ---------- outputs of code, readable in both themes ---------- */

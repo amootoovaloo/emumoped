@@ -63,6 +63,32 @@ def emulated_band_powers(emulator: Emulator, theta: np.ndarray) -> tuple[np.ndar
     return np.einsum("nt,ntb->nb", weights, mean), np.einsum("nt,ntb->nb", weights**2, var)
 
 
+def emulator_errors(emulator: Emulator, compression: Compression, x_test: np.ndarray, terms_test: np.ndarray) -> dict:
+    r"""The errors of the emulator on the test points, as fractions.
+
+    Args:
+        emulator: The emulator of the three terms.
+        compression: The MOPED compression.
+        x_test: The test points, of the first eight parameters (with $A_\mathrm{IA}$).
+        terms_test: The three terms of the EE band powers from CLASS there, of shape ``(n, 3, 24)``.
+
+    Returns:
+        The median and largest error of the compressed coefficients, in units of their
+        noise, among the ``config.kids.near_fraction`` of the test points closest to the
+        data; the largest everywhere; and the median relative error of the band powers.
+    """
+    alignment = x_test[:, config.kids.emulated, None]
+    exact_ee = terms_test[:, 0] + alignment * terms_test[:, 1] + alignment**2 * terms_test[:, 2]
+    b_ee = compression.vectors[:, : terms_test.shape[2]]
+    exact = exact_ee @ b_ee.T
+    near = np.argsort(np.sum((exact - compression.data) ** 2, axis=1))[: int(config.kids.near_fraction * len(exact))]
+    band_powers, _ = emulated_band_powers(emulator, x_test)
+    error = np.abs(band_powers @ b_ee.T - exact)  # in units of the noise of the coefficients
+    relative = np.abs(band_powers / exact_ee - 1)
+    return {"median_near_data": float(np.median(error[near])), "largest_near_data": float(error[near].max()),
+            "largest": float(error.max()), "median_band_powers": float(np.median(relative))}  # fmt: skip
+
+
 def best_fit(model: KiDSModel, parallel: ParallelModel) -> np.ndarray:
     """The maximum of the posterior of the 48 band powers, with central differences in parallel."""
     s = config.kids
@@ -133,31 +159,24 @@ def main() -> int:
     x_train, y_train = x_train[positive], y_train[positive]
     np.savez_compressed(runs / "training.npz", x_train=x_train, y_train=y_train, x_test=x_test, terms_test=y_test)
 
-    # the exact compressed coefficients of the test points, and the ones closest to the data
-    alignment = x_test[:, s.emulated, None]
-    exact_ee = y_test[:, 0] + alignment * y_test[:, 1] + alignment**2 * y_test[:, 2]
-    b_ee = compression.vectors[:, :n]
-    exact = exact_ee @ b_ee.T
-    near = np.argsort(np.sum((exact - compression.data) ** 2, axis=1))[: int(s.near_fraction * len(exact))]
-
     rows, best = [], None
     for mean in s.means:
         emulator = Emulator.fit(x_train, y_train, list(s.names[: s.emulated]), replace(s.gp, mean=mean))
-        band_powers, _ = emulated_band_powers(emulator, x_test)
-        relative = np.abs(band_powers / exact_ee - 1)
-        error = np.abs(band_powers @ b_ee.T - exact)  # in units of the noise of the coefficients
-        rows.append([mean, f"{100 * np.median(error[near]):.2f}%", f"{100 * error[near].max():.1f}%",
-                     f"{100 * error.max():.0f}%", f"{100 * np.median(relative):.3f}%"])  # fmt: skip
-        if best is None or error[near].max() < best[1]:
-            best = (emulator, error[near].max(), mean)
+        errors = emulator_errors(emulator, compression, x_test, y_test)
+        rows.append([mean, f"{100 * errors['median_near_data']:.2f}%", f"{100 * errors['largest_near_data']:.1f}%",
+                     f"{100 * errors['largest']:.0f}%", f"{100 * errors['median_band_powers']:.3f}%"])  # fmt: skip
+        if best is None or errors["largest_near_data"] < best[1]["largest_near_data"]:
+            best = (emulator, errors, mean)
     console.print(table("Error of the emulator on the test points, as a percentage of the noise of the coefficients",
                         ["mean", "near the data: median", "near: largest", "everywhere: largest",
                          "band powers: median relative"], rows))  # fmt: skip
-    emulator, worst, mean = best
-    emulator.info.update({"mean": mean, "largest_error_near_data": float(worst), "training_points": len(x_train),
-                          "test_points": len(x_test), "outputs": "gg, -gi, ii of the 24 EE band powers"})  # fmt: skip
+    emulator, errors, mean = best
+    emulator.info.update({"mean": mean, "largest_error_near_data": errors["largest_near_data"], "errors": errors,
+                          "training_points": len(x_train), "test_points": len(x_test),
+                          "outputs": "gg, -gi, ii of the 24 EE band powers"})  # fmt: skip
     emulator.save(runs / "emulator.npz")
-    log.info("kept the %s mean: largest error near the data %.1f%% of the noise", mean, 100 * worst)
+    worst = 100 * errors["largest_near_data"]
+    log.info("kept the %s mean: largest error near the data %.1f%% of the noise", mean, worst)
     return 0
 
 
