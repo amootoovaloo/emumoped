@@ -18,11 +18,12 @@ pip install "emumoped[kids] @ git+https://github.com/amootoovaloo/emumoped"   # 
 Fifty noisy points of $\mu(x) = a \sin(kx) + c$, a made-up experiment with both kinds of
 parameter of the real examples. Pretend that $a \sin(kx)$ is expensive: it is emulated, as the
 distances of JLA or CLASS for KiDS-450. The offset $c$ enters linearly, so it is compressed
-exactly, as the light-curve terms of JLA. The values are only illustrative: the data are
-simulated at $a = 1.2$, $k = 2$ (about one oscillation over $0 \le x \le 3$, so that $k$ is well
-constrained) and $c = 0.3$, with noise of standard deviation 0.1.
+exactly, as the light-curve terms of JLA. The data are simulated at $a = 1.2$, $k = 2$ and
+$c = 0.3$, with noise of standard deviation 0.1.
 
 ```{python}
+#| code-fold: true
+#| code-summary: "Show the toy problem"
 import numpy as np
 import emumoped
 
@@ -44,31 +45,24 @@ data = model(truth) + sigma * rng.standard_normal(len(x))
 covariance = sigma**2 * np.eye(len(x))
 ```
 
-**1. Compress.** MOPED gives one number per parameter, of unit variance, at a point near the
-best fit:
+**1. Compress** the 50 points to one number per parameter, of unit variance:
 
 ```{python}
-compression = emumoped.Compression.build(
-    model, data, covariance, truth, ["a", "k", "c"]
-)
-compression.data
+names = ["a", "k", "c"]
+compression = emumoped.Compression.build(model, data, covariance, truth, names)
 ```
 
-**2. Emulate.** Run the expensive part on a Latin hypercube, compress it, and train one GP
-per compressed number:
+**2. Emulate** the compressed expensive part, from 200 runs on a Latin hypercube:
 
 ```{python}
-bounds = [(0.5, 2.0), (1.0, 3.0)]
-points = emumoped.latin_hypercube(200, bounds)
+points = emumoped.latin_hypercube(200, [(0.5, 2.0), (1.0, 3.0)])
 outputs = compression.compress(np.array([expensive(p) for p in points]))
-emulator = emumoped.Emulator.fit(
-    points, outputs, ["a", "k"], emumoped.GPSettings(mean="quadratic")
-)
-emulator
+gp = emumoped.GPSettings(mean="quadratic")
+emulator = emumoped.Emulator.fit(points, outputs, ["a", "k"], gp)
 ```
 
-**3. Sample.** The same prior and compressed likelihood, with the exact model and with the
-emulator (marginalising over its uncertainty). The offset is compressed exactly:
+**3. Sample** the posterior with the emulator. The model of the compressed data is the
+emulator plus the offset, compressed once; the emulator's variance is marginalised:
 
 ```{python}
 prior = emumoped.Prior(
@@ -77,60 +71,78 @@ prior = emumoped.Prior(
 cheap = compression.compress(np.ones(len(x)))  # the compressed offset per unit of c
 
 
-def exact(theta):
-    return compression.compress(np.array([model(t) for t in theta])), None
-
-
 def emulated(theta):
     mean, variance = emulator.predict(theta[:, :2])
     return mean + theta[:, 2:] * cheap, variance
 
 
-settings = emumoped.SamplerSettings(steps=10000, walkers=16)
-chains = {
-    name: emumoped.sample(
-        emumoped.Posterior(prior, compression.data, f, name), truth, settings
-    )
-    for name, f in (("exact model", exact), ("emulator", emulated))
-}
-{name: np.round(c.mean(), 4) for name, c in chains.items()}
+posterior = emumoped.Posterior(prior, compression.data, emulated, "emulator")
+sampler = emumoped.SamplerSettings(steps=10000, walkers=16)
+chain = emumoped.sample(posterior, truth, sampler)
 ```
 
-**Converged?** The split Gelman–Rubin $\hat{R}$ of each parameter, with the walkers as the
-chains; below 1.01 is converged:
+**4. Check and evidence.** Convergence ($\hat{R}$), the emulator against the exact model by
+importance sampling (the exact model at 2,000 samples of the chain, not a chain of its own),
+and the evidence of both:
 
 ```{python}
-{name: np.round(list(c.gelman_rubin().values()), 4) for name, c in chains.items()}
-```
+#| code-fold: true
+#| code-summary: "Show the exact model"
+def exact(theta):
+    return compression.compress(np.array([model(t) for t in theta])), None
 
-**Checked with the exact model.** For an expensive model, a whole chain of it may be out of
-reach. Importance sampling runs it at a few samples of the emulator's chain instead and weights
-each by the ratio of the two posteriors; nearly equal weights mean that the emulator is right:
+
+exact_posterior = emumoped.Posterior(prior, compression.data, exact, "exact model")
+```
 
 ```{python}
-check = emumoped.importance_sample(
-    chains["emulator"],
-    emumoped.Posterior(prior, compression.data, exact).log_prob,
-    samples=2000,
-)
-print(f"effective sample size: {check.effective_sample_size():.0f} of {len(check)}")
-print(f"mean: {np.round(check.mean(), 4)}")
+r_hat = chain.gelman_rubin()
+check = emumoped.importance_sample(chain, exact_posterior.log_prob, samples=2000)
+log_z = {"emulator": chain.log_evidence(), "exact model": check.log_evidence()}
 ```
 
-**4. The evidence**, from each chain (MCEvidence, on samples of each walker two
-autocorrelation times apart, so that they are nearly independent):
+### The result
 
 ```{python}
-for name, c in chains.items():
-    print(f"{name}: ln Z = {c.log_evidence():.3f}")
+#| echo: false
+#| output: asis
+rows = ["| | Truth | Exact model | Emulator | $\\hat{R}$ |", "|---|--:|--:|--:|--:|"]
+for i, name in enumerate(chain.names):
+    rows.append(f"| ${name}$ | {truth[i]} | {check.mean()[i]:.3f} ± {check.std()[i]:.3f} "
+                f"| {chain.mean()[i]:.3f} ± {chain.std()[i]:.3f} | {r_hat[name]:.4f} |")
+print("\n".join(rows))
+print(f"\n\nThe chain has converged ($\\hat{{R}}$ below 1.01). The importance weights are nearly "
+      f"equal: {check.effective_sample_size():,.0f} of {len(check):,} samples are effective, so the emulator's "
+      f"posterior is the exact one. The log-evidence is {log_z['emulator']:.3f} with the emulator and "
+      f"{log_z['exact model']:.3f} with the exact model.")
 ```
-
-The weighted samples of the importance sampling carry the evidence of the exact model too,
-from that of the emulator's chain and the weights:
 
 ```{python}
-print(f"exact model, from the weights: ln Z = {check.log_evidence():.3f}")
+#| echo: false
+#| renderings: [light, dark]
+from emumoped.plotting import light_and_dark, triangle
+
+chain.label, check.label = "emulator", "exact model"
+ranges = prior.ranges()
+light_and_dark(lambda: triangle(check, [chain], width=5.5, ranges=ranges))
 ```
 
-The emulator agrees with the exact model. [How it works](how-it-works.qmd) explains each
-step; the [examples](examples/jla.qmd) apply them to real data.
+::: {.callout-tip collapse="true"}
+## The whole script
+
+```{python}
+#| echo: false
+#| output: asis
+import re
+from pathlib import Path
+
+page = Path("get-started.qmd").read_text()
+section = page[page.index("## The whole method"):page.index("### The result")]
+cells = re.findall(r"```\{python\}\n(.*?)```", section, re.S)
+code = "\n".join("\n".join(l for l in c.splitlines() if not l.startswith("#|")).strip() + "\n" for c in cells)
+print("```python\n" + code + "```")
+```
+:::
+
+[How it works](how-it-works.qmd) explains each step; the [examples](examples/jla.qmd) apply them
+to real data.
