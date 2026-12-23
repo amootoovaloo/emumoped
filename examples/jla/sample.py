@@ -31,7 +31,7 @@ def posteriors(model: JLAModel, compression: Compression, emulator: Emulator, pr
         return compression.compress(np.array([model(t) for t in theta])), None
 
     def emulated_mean(theta):
-        mean, _ = emulator.predict(theta[:, :k])
+        mean, _ = emulator.predict(theta[:, :k], variance=False)
         return mean + theta[:, k:] @ cheap.T, None
 
     def emulated_marginal(theta):

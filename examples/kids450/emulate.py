@@ -1,9 +1,11 @@
-r"""Compress KiDS-450 with MOPED, run CLASS on a Latin hypercube, and train the emulator.
+r"""Find the best fit of KiDS-450, run CLASS on a Latin hypercube, and train the emulator.
 
     uv run --extra kids python -m examples.kids450.emulate
 
 1. The best fit of the 11 parameters, with the full likelihood of the 48 band powers.
-2. The MOPED vectors there: 11 numbers instead of 48 band powers.
+2. The MOPED vectors there, only to measure the error of the emulator in units of the
+   noise of the compressed data (examples.kids450.compress then compresses at the
+   median of the posterior).
 3. The three terms of the EE band powers (shear-shear, shear-alignment and
    alignment-alignment, at $A_\mathrm{IA} = 1$) from CLASS, at ``training_points`` points of
    the seven parameters they depend on. Each has one sign, so the emulator models the log
@@ -13,7 +15,7 @@ r"""Compress KiDS-450 with MOPED, run CLASS on a Latin hypercube, and train the 
    to the data; the mean function of ``config.kids.means`` with the smallest error is kept.
 
 CLASS runs in ``config.kids.processes`` processes. Writes to examples/kids450/runs/:
-best_fit.npz, compression.npz, training.npz and emulator.npz.
+best_fit.npz, training.npz and emulator.npz.
 """
 
 import logging
@@ -49,18 +51,22 @@ def positive_terms(terms: np.ndarray) -> np.ndarray:
     return np.concatenate([terms[:, 0], -terms[:, 1], terms[:, 2]], axis=1)
 
 
-def emulated_band_powers(emulator: Emulator, theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def emulated_band_powers(emulator: Emulator, theta: np.ndarray, variance: bool = True
+                         ) -> tuple[np.ndarray, np.ndarray | None]:  # fmt: skip
     r"""The EE band powers and their variance, from the emulator, at points of the first eight parameters.
 
     The three terms are combined as $GG - A_\mathrm{IA}|GI| + A_\mathrm{IA}^2 II$; their GPs are
     independent, so the variances add with the weights $1$, $A_\mathrm{IA}^2$ and $A_\mathrm{IA}^4$.
+    Without the ``variance`` (``None``), the band powers are several times faster.
     """
     k = config.kids.emulated
-    mean, var = emulator.predict(theta[:, :k])
+    mean, var = emulator.predict(theta[:, :k], variance)
     n = mean.shape[1] // 3
     weights = np.stack([np.ones(len(theta)), -theta[:, k], theta[:, k] ** 2], axis=1)  # (n, 3)
-    mean, var = mean.reshape(-1, 3, n), var.reshape(-1, 3, n)
-    return np.einsum("nt,ntb->nb", weights, mean), np.einsum("nt,ntb->nb", weights**2, var)
+    band_powers = np.einsum("nt,ntb->nb", weights, mean.reshape(-1, 3, n))
+    if var is None:
+        return band_powers, None
+    return band_powers, np.einsum("nt,ntb->nb", weights**2, var.reshape(-1, 3, n))
 
 
 def emulator_errors(emulator: Emulator, compression: Compression, x_test: np.ndarray, terms_test: np.ndarray) -> dict:
@@ -82,7 +88,7 @@ def emulator_errors(emulator: Emulator, compression: Compression, x_test: np.nda
     b_ee = compression.vectors[:, : terms_test.shape[2]]
     exact = exact_ee @ b_ee.T
     near = np.argsort(np.sum((exact - compression.data) ** 2, axis=1))[: int(config.kids.near_fraction * len(exact))]
-    band_powers, _ = emulated_band_powers(emulator, x_test)
+    band_powers, _ = emulated_band_powers(emulator, x_test, variance=False)
     error = np.abs(band_powers @ b_ee.T - exact)  # in units of the noise of the coefficients
     relative = np.abs(band_powers / exact_ee - 1)
     return {"median_near_data": float(np.median(error[near])), "largest_near_data": float(error[near].max()),
@@ -121,7 +127,7 @@ def without_failures(x: np.ndarray, y: np.ndarray, label: str) -> tuple[np.ndarr
 
 
 def main() -> int:
-    """Find the best fit, compress, run CLASS, train and choose the emulator."""
+    """Find the best fit, run CLASS, train and choose the emulator."""
     enable_logging(everything=True, file=config.paths.log_file("kids450.emulate"))
     s, runs = config.kids, config.paths.kids_runs
     runs.mkdir(parents=True, exist_ok=True)
@@ -134,9 +140,6 @@ def main() -> int:
     np.savez(runs / "best_fit.npz", best_fit=fiducial, names=np.array(s.names))
     compression = Compression.build(model, model.data, model.covariance, fiducial, list(s.names),
                                     s.step * prior.scale())  # fmt: skip
-    compression.info = {"data": "KiDS-450 band powers (Köhlinger et al. 2017), 24 EE and 24 BB",
-                        "fiducial": "best fit of the 48 band powers"}  # fmt: skip
-    compression.save(runs / "compression.npz")
 
     bounds = [(v[1], v[2]) for v in s.prior.values()]
     x_train = latin_hypercube(s.training_points, bounds[: s.emulated], seed=0)

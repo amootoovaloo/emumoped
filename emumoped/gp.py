@@ -35,7 +35,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from numpy.typing import ArrayLike
-from scipy.linalg import cho_solve, cholesky
+from scipy.linalg import cho_solve, cholesky, solve_triangular
 from scipy.optimize import minimize
 
 from emumoped.config import GPSettings
@@ -150,16 +150,19 @@ class GP:
         d = (u[:, None, :] - u[None, :, :]) / np.exp(self.log_scales)
         k = np.exp(2 * self.log_amplitude) * np.exp(-0.5 * np.sum(d**2, axis=-1))
         chol = cholesky(k + np.exp(2 * self.log_noise) * np.eye(len(self.y)), lower=True)
-        return {"u": u, "chol": chol, "alpha": cho_solve((chol, True), self.residuals())}
+        # L^{-1} once, so that the variance of each new point is a product of matrices, not a solve
+        chol_inv = solve_triangular(chol, np.eye(len(self.y)), lower=True)
+        return {"u": u, "chol_inv": chol_inv, "alpha": cho_solve((chol, True), self.residuals())}
 
-    def _predict_rows(self, x):
+    def _predict_rows(self, x, variance: bool = True):
         s = self._state
         u = self.whiten(x)
         k_s = _kernel(u, s["u"], self.log_amplitude, self.log_scales)
-        z = k_s @ s["alpha"]
-        v = jax.scipy.linalg.solve_triangular(s["chol"], k_s.T, lower=True)
-        var_z = jnp.maximum(np.exp(2 * self.log_amplitude) - jnp.sum(v**2, axis=0), 0.0)
-        t = basis(u, degrees[self.mean]) @ self.coefficients + self.residual_std * z
+        t = basis(u, degrees[self.mean]) @ self.coefficients + self.residual_std * (k_s @ s["alpha"])
+        if not variance:
+            return backward(t, 0.0, self.transform, self.scale)[0], None
+        v = k_s @ s["chol_inv"].T  # (L^{-1} k_*)^T
+        var_z = jnp.maximum(np.exp(2 * self.log_amplitude) - jnp.sum(v**2, axis=1), 0.0)
         return backward(t, self.residual_std**2 * var_z, self.transform, self.scale)
 
     @property
@@ -182,16 +185,19 @@ class GP:
     @cached_property
     def _compiled(self) -> Callable:
         self._state
-        return jax.jit(self._predict_rows)
+        return jax.jit(self._predict_rows, static_argnums=1)
 
-    def predict(self, x: ArrayLike) -> tuple[np.ndarray | float, np.ndarray | float]:
+    def predict(self, x: ArrayLike, variance: bool = True) -> tuple[np.ndarray | float, np.ndarray | float | None]:
         """Mean and variance of the output, in double precision.
 
         Args:
             x: One point of shape ``(d,)``, or points of shape ``(n, d)``.
+            variance: Whether to compute the variance; without it, the mean is several
+                times faster.
 
         Returns:
-            The mean and the variance: floats for one point, otherwise arrays of shape ``(n,)``.
+            The mean and the variance (``None`` without it): floats for one point,
+            otherwise arrays of shape ``(n,)``.
         """
         x = np.asarray(x, dtype=float)
         single = x.ndim == 1
@@ -199,8 +205,11 @@ class GP:
         if x.shape[1] != self.n_dim:
             raise ValueError(f"expected {self.n_dim} inputs, got {x.shape[1]}")
         with jax.enable_x64(True):
-            mean, var = (np.asarray(a) for a in self._compiled(x))
-        return (float(mean[0]), float(var[0])) if single else (mean, var)
+            mean, var = self._compiled(x, variance)
+        mean, var = np.asarray(mean), None if var is None else np.asarray(var)
+        if single:
+            return float(mean[0]), None if var is None else float(var[0])
+        return mean, var
 
 
 def fit_gp(x: ArrayLike, y: ArrayLike, settings: GPSettings = GPSettings()) -> GP:

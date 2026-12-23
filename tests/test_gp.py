@@ -1,6 +1,7 @@
 import jax
 import numpy as np
 import pytest
+from scipy.linalg import cholesky, solve_triangular
 
 from emumoped import GPSettings, fit_gp, latin_hypercube
 
@@ -77,3 +78,28 @@ def test_linear_mean_extrapolates_a_trend():
     exact = 3 * 1.5 + 1.0 + 0.05 * np.sin(9.0)
     assert abs(linear.predict(outside)[0] - exact) < abs(flat.predict(outside)[0] - exact)
     assert abs(linear.predict(outside)[0] - exact) < 0.1
+
+
+def test_the_mean_alone_is_the_same_mean(gp):
+    test = np.random.default_rng(5).uniform(-1, 1, (40, 2))
+    mean, var = gp.predict(test)
+    alone, none = gp.predict(test, variance=False)
+    assert none is None
+    np.testing.assert_array_equal(alone, mean)
+
+
+def test_variance_is_that_of_the_cholesky_solve(gp):
+    test = np.random.default_rng(6).uniform(-1, 1, (40, 2))
+    _, var = gp.predict(test)
+
+    def kernel(a, b):
+        d = (a[:, None, :] - b[None, :, :]) / np.exp(gp.log_scales)
+        return np.exp(2 * gp.log_amplitude) * np.exp(-0.5 * np.sum(d**2, axis=-1))
+
+    u, train = gp.whiten(test), gp.whiten(gp.x)
+    chol = cholesky(kernel(train, train) + np.exp(2 * gp.log_noise) * np.eye(len(train)), lower=True)
+    v = solve_triangular(chol, kernel(u, train).T, lower=True)
+    expected = gp.residual_std**2 * np.maximum(np.exp(2 * gp.log_amplitude) - np.sum(v**2, axis=0), 0)
+    prior_variance = gp.residual_std**2 * np.exp(2 * gp.log_amplitude)
+    # both subtract nearly equal numbers: they agree to round-off, relative to the prior variance
+    np.testing.assert_allclose(var, expected, rtol=1e-3, atol=1e-10 * prior_variance)

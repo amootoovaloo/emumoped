@@ -1,6 +1,7 @@
 """Sample the posterior of KiDS-450 three ways: CLASS at every step, the emulator's mean, and with its uncertainty.
 
-    uv run --extra kids python -m examples.kids450.emulate    # first: the compression and the emulator
+    uv run --extra kids python -m examples.kids450.emulate     # first: the emulator
+    uv run --extra kids python -m examples.kids450.compress    # then: the compression
     uv run --extra kids python -m examples.kids450.sample
 
 The compressed likelihood is the same in the three; only the model of the EE band powers
@@ -41,7 +42,7 @@ def posteriors(model: KiDSModel, compression: Compression, emulator: Emulator, p
         return compression.compress(parallel(theta)), None
 
     def emulated(theta, with_uncertainty: bool):
-        band_powers, variance = emulated_band_powers(emulator, theta[:, :n_physics])
+        band_powers, variance = emulated_band_powers(emulator, theta[:, :n_physics], with_uncertainty)
         mean = band_powers @ b_ee.T + theta[:, n_physics:] @ cheap_noise.T + cheap_b_modes
         if not with_uncertainty:
             return mean, None
@@ -68,8 +69,7 @@ def main() -> int:
     model = KiDSModel.read(config.paths.kids_data, config.kids.theory)
     compression = Compression.read(runs / "compression.npz")
     emulator = Emulator.read(runs / "emulator.npz")
-    with np.load(runs / "best_fit.npz") as f:
-        start = f["best_fit"]
+    start = compression.fiducial  # the median of the posterior of the band powers
     parallel = ParallelModel("examples.kids450.emulate", "build_model", s.processes, s.threads)
     chains = {}
     try:

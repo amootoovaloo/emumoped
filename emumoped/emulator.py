@@ -80,9 +80,10 @@ class Emulator:
         log.info("trained in %.0f s", time.perf_counter() - start)
         return cls(list(inputs), gps, {"settings": settings.to_dict()})
 
-    def _predict_rows(self, x):
-        pairs = [gp._predict_rows(x) for gp in self.gps]
-        return jnp.stack([m for m, _ in pairs], axis=-1), jnp.stack([v for _, v in pairs], axis=-1)
+    def _predict_rows(self, x, variance: bool = True):
+        pairs = [gp._predict_rows(x, variance) for gp in self.gps]
+        mean = jnp.stack([m for m, _ in pairs], axis=-1)
+        return mean, jnp.stack([v for _, v in pairs], axis=-1) if variance else None
 
     @property
     def jax_predict(self) -> Callable:
@@ -101,16 +102,19 @@ class Emulator:
 
     @cached_property
     def _compiled(self) -> Callable:
-        return jax.jit(self._predict_rows)
+        return jax.jit(self._predict_rows, static_argnums=1)
 
-    def predict(self, x: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
+    def predict(self, x: ArrayLike, variance: bool = True) -> tuple[np.ndarray, np.ndarray | None]:
         """Means and variances of all outputs, in double precision.
 
         Args:
             x: One point of shape ``(d,)``, or points of shape ``(n, d)``.
+            variance: Whether to compute the variances; without them, the means are
+                several times faster.
 
         Returns:
-            The means and the variances, of shape ``(p,)`` for one point or ``(n, p)``.
+            The means and the variances (``None`` without them), of shape ``(p,)`` for one
+            point or ``(n, p)``.
         """
         x = np.asarray(x, dtype=float)
         single = x.ndim == 1
@@ -118,8 +122,11 @@ class Emulator:
         if x.shape[1] != len(self.inputs):
             raise ValueError(f"expected {len(self.inputs)} inputs {self.inputs}, got {x.shape[1]}")
         with jax.enable_x64(True):
-            mean, var = (np.asarray(a) for a in self._compiled(x))
-        return (mean[0], var[0]) if single else (mean, var)
+            mean, var = self._compiled(x, variance)
+        mean, var = np.asarray(mean), None if var is None else np.asarray(var)
+        if single:
+            return mean[0], None if var is None else var[0]
+        return mean, var
 
     def save(self, path: str | Path) -> None:
         """Write the emulator to a ``.npz`` file, readable without pickle."""

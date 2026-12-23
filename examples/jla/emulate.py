@@ -79,7 +79,7 @@ def main() -> int:
     rows, best = [], None
     for mean in s.means:
         emulator = Emulator.fit(x_train, y_train, list(s.names[: s.emulated]), replace(s.gp, mean=mean))
-        error = np.abs(emulator.predict(x_test)[0] - y_test)  # in units of the noise of y
+        error = np.abs(emulator.predict(x_test, variance=False)[0] - y_test)  # in units of the noise of y
         rows.append([mean, *[f"{e:.4f}" for e in error.max(axis=0)], f"{np.sqrt(np.mean(error**2)):.5f}"])
         if best is None or error.max() < best[1]:
             best = (emulator, error.max(), mean)
