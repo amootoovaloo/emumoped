@@ -80,12 +80,29 @@ def emulated(theta):
     return mean + theta[:, 2:] * cheap, variance
 
 
-settings = emumoped.SamplerSettings(steps=3000, walkers=16)
+settings = emumoped.SamplerSettings(steps=10000, walkers=16)
 chains = {
     name: emumoped.sample(emumoped.Posterior(prior, compression.data, f, name), truth, settings)
     for name, f in (("exact model", exact), ("emulator", emulated))
 }
 {name: np.round(c.mean(), 4) for name, c in chains.items()}
+```
+
+**Converged?** The split Gelman–Rubin $\hat{R}$ of each parameter, with the walkers as the
+chains; below 1.01 is converged:
+
+```{python}
+{name: np.round(list(c.gelman_rubin().values()), 4) for name, c in chains.items()}
+```
+
+**Checked with the exact model.** For an expensive model, a whole chain of it may be out of
+reach. Importance sampling runs it at a few samples of the emulator's chain instead and weights
+each by the ratio of the two posteriors; nearly equal weights mean that the emulator is right:
+
+```{python}
+check = emumoped.importance_sample(chains["emulator"], emumoped.Posterior(prior, compression.data, exact).log_prob,
+                                   samples=2000)
+print(f"effective sample size {check.effective_sample_size():.0f} of {len(check)}; mean {np.round(check.mean(), 4)}")
 ```
 
 **4. The evidence**, from each chain (MCEvidence), with the constant of the likelihood:

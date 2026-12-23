@@ -2,7 +2,8 @@
 title: "How it works"
 ---
 
-The method of [Mootoovaloo et al. (2020)](https://arxiv.org/abs/2005.06551), in four steps.
+The method of [Mootoovaloo et al. (2020)](https://arxiv.org/abs/2005.06551), in four steps, and how the
+result is checked.
 
 ## Compression
 
@@ -18,9 +19,14 @@ $$
 
 so that $\mathbf{b}_\alpha^\top\mathbf{C}\,\mathbf{b}_\beta = \delta_{\alpha\beta}$. The compressed data
 $y_\alpha = \mathbf{b}_\alpha^\top\mathbf{x}$ are independent, with unit variance, and the Fisher
-matrix at $\boldsymbol{\theta}_0$ is unchanged. The examples take $\boldsymbol{\theta}_0$ at the best fit,
-found with the full likelihood. `emumoped.Compression.build` checks that
+matrix at $\boldsymbol{\theta}_0$ is unchanged. `emumoped.Compression.build` checks that
 $\mathbf{b}\mathbf{C}\mathbf{b}^\top = \mathbf{I}$ (to $10^{-14}$ for JLA).
+
+The compression is exact at $\boldsymbol{\theta}_0$, so $\boldsymbol{\theta}_0$ should be typical of the
+posterior. JLA takes the best fit, found with the full likelihood. The best fit of KiDS-450 is at
+the edge of the prior for parameters the data hardly constrain, so it takes the median of the
+posterior instead: an emulator of the band powers themselves samples the full likelihood, before
+any compression, in minutes.
 
 ## Emulation
 
@@ -61,7 +67,28 @@ something that is compressed afterwards (the band powers of KiDS-450), it is
 $\mathbf{b}\,\mathrm{diag}(\sigma^2)\,\mathbf{b}^\top$. With the mean of the emulator alone, or the exact
 model, $\boldsymbol{\Sigma} = 0$. The parts of the model that are linear in their parameters (the
 light-curve terms of JLA, the noise of KiDS-450) are compressed once and never emulated.
-emcee samples the posterior, all walkers at once.
+
+emcee samples the posterior, all walkers at once, with its stretch move or, along curved
+degeneracies such as that of $\omega_\mathrm{cdm}$ and $A_s$ in weak lensing, with differential
+evolution (`SamplerSettings(moves="de")`), which mixes several times faster there. The chains
+are saved as they run, so a run that stops resumes where it was. Their convergence is checked
+with the split $\hat{R}$ of Gelman and Rubin, with the walkers as the chains
+(`Chain.gelman_rubin`): below 1.01, the chains have converged.
+
+## Checking with the exact model
+
+A chain of the exact model shows whether the emulator gives the right posterior, but an
+expensive model may need days for it to converge. Importance sampling needs far fewer runs: the
+exact model runs at a few thousand samples of the emulator's chain, and each sample $i$ is
+weighted by the ratio of the two posteriors,
+
+$$
+w_i \propto \frac{L_\mathrm{exact}(\boldsymbol{\theta}_i)}{L_\mathrm{emulator}(\boldsymbol{\theta}_i)}.
+$$
+
+The weighted samples are a sample of the exact posterior (`emumoped.importance_sample`). If
+the emulator is right, the weights are nearly equal, and the effective sample size,
+$(\sum_i w_i)^2 / \sum_i w_i^2$, is close to the number of samples.
 
 ## Evidence
 
