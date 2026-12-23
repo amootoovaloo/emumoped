@@ -46,7 +46,7 @@ website:
         - examples/jla.qmd
   page-footer:
     left: "© 2020–2026 Arrykrishna Mootoovaloo"
-    right: "[Paper](https://arxiv.org/abs/2005.06551) · [Citation](/citation.qmd)"
+    right: "[Paper](https://arxiv.org/abs/2005.06551) · [Citation](/citation.qmd) · [MIT licence](https://github.com/amootoovaloo/emumoped/blob/main/LICENSE)"
 
 format:
   html:

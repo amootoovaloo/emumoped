@@ -1,32 +1,16 @@
 <p align="center"><img src="docs/assets/emumoped-banner.png" alt="emumoped"></p>
 
-<p align="center"><b>Gaussian Process emulators of MOPED-compressed data, for fast parameter inference</b></p>
+<p align="center"><b>Gaussian Process emulators of MOPED-compressed data</b></p>
 
-[![arXiv](https://img.shields.io/badge/arXiv-2005.06551-red)](https://arxiv.org/abs/2005.06551)
-[![License](https://img.shields.io/github/license/amootoovaloo/emumoped)](LICENSE)
+<p align="center">
+  <a href="https://amootoovaloo.github.io/emumoped/"><img src="https://img.shields.io/badge/docs-emumoped-0f9d8a" alt="Documentation"></a>
+  <a href="https://arxiv.org/abs/2005.06551"><img src="https://img.shields.io/badge/arXiv-2005.06551-b31b1b" alt="arXiv"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="MIT licence"></a>
+</p>
 
-`emumoped` speeds up inference with an expensive model, as in
-[Mootoovaloo et al. (2020)](https://arxiv.org/abs/2005.06551):
-
-1. **Compress** the data with MOPED into one number per parameter, with no loss of
-   information at the fiducial point. The compressed data have unit variance.
-2. **Emulate** each compressed number with a Gaussian Process, trained on a few hundred
-   runs of the expensive model on a Latin hypercube.
-3. **Sample** the posterior with emcee, with the emulator's mean or marginalising over
-   its uncertainty, and compute the **evidence** from the chains (MCEvidence).
-
-```python
-import emumoped
-
-compression = emumoped.Compression.build(model, data, covariance, best_fit, names)
-points = emumoped.latin_hypercube(300, bounds)
-emulator = emumoped.Emulator.fit(points, compression.compress(expensive_part(points)), inputs)
-chain = emumoped.sample(emumoped.Posterior(prior, compression.data, emulated_model), best_fit)
-emumoped.log_evidence(chain.samples, chain.log_prob).value
-```
-
-The Gaussian Process is written in JAX, so the emulator also works inside JAX samplers
-such as NUTS (`emulator.jax_predict`), and is used from NumPy otherwise.
+`emumoped` compresses the data with MOPED, emulates the compressed data with Gaussian
+Processes, samples the posterior with emcee and computes the Bayesian evidence from the
+chains, as in [Mootoovaloo et al. (2020)](https://arxiv.org/abs/2005.06551).
 
 ## Install
 
@@ -34,17 +18,17 @@ such as NUTS (`emulator.jax_predict`), and is used from NumPy otherwise.
 pip install git+https://github.com/amootoovaloo/emumoped
 ```
 
-## Examples
+## Documentation
 
-Two complete examples, each runnable from the data to the chains and the evidence:
-
-| | Data | Expensive part | Result |
-|---|---|---|---|
-| [`examples/jla`](examples/jla) | 740 supernovae (JLA) | distances, one integral per supernova | posterior within 0.05σ of the exact model, 40 times faster |
-| [`examples/kids450`](examples/kids450) | KiDS-450 band powers | CLASS (needs `emumoped[kids]`) | see the example |
+The guide, the method, the examples (JLA and KiDS-450) and the API are at
+**[amootoovaloo.github.io/emumoped](https://amootoovaloo.github.io/emumoped/)**.
 
 ## Citation
 
 Please cite [Mootoovaloo et al. (2020)](https://arxiv.org/abs/2005.06551) for the method,
-and [Heavens et al. (2017)](https://arxiv.org/abs/1704.03472) for MCEvidence, whose
-algorithm `emumoped.log_evidence` rewrites (MIT licence, see [`LICENSES/`](LICENSES)).
+and [Heavens et al. (2017)](https://arxiv.org/abs/1704.03472) for MCEvidence.
+
+## Licence
+
+MIT, see [`LICENSE`](LICENSE). `emumoped.log_evidence` rewrites MCEvidence, also under the
+MIT licence ([`LICENSES/MCEvidence.txt`](LICENSES/MCEvidence.txt)).

@@ -29,9 +29,10 @@ is emulated with a Gaussian Process. Before the GP:
 
 * **the inputs are whitened** with the mean and covariance of the training points, so that one
   length scale per direction is enough;
-* **the output is transformed**: kept as it is (`"none"`, for numbers of either sign such as
-  MOPED coefficients), its log (`"log"`, for positive numbers over orders of magnitude such
-  as band powers), or $\operatorname{arcsinh}(y/s)$, a log that keeps the sign;
+* **the output is transformed**, in one of three ways:
+    * `"none"` keeps it as it is, for numbers of either sign such as MOPED coefficients;
+    * `"log"` takes its log, for positive numbers over orders of magnitude such as band powers;
+    * `"arcsinh"` takes $\operatorname{arcsinh}(y/s)$, a log that keeps the sign;
 * **a mean function**, a constant, linear or quadratic polynomial in the inputs, is fitted
   by least squares. The GP models what it leaves, which is smaller and smoother, and
   extrapolates along it.

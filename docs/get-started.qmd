@@ -9,8 +9,10 @@ jupyter: python3
 pip install git+https://github.com/amootoovaloo/emumoped
 ```
 
-emumoped needs Python 3.11 or later, and NumPy, SciPy, JAX, emcee and rich. Figures need
-`emumoped[plots]` (matplotlib and getdist); the KiDS-450 example needs `emumoped[kids]` (CLASS).
+emumoped needs Python 3.11 or later, and NumPy, SciPy, JAX, emcee and rich. Two extras add the rest:
+
+* **figures** need `emumoped[plots]` (matplotlib and getdist);
+* **the KiDS-450 example** needs `emumoped[kids]` (CLASS).
 
 ## The whole method, on a small problem
 
