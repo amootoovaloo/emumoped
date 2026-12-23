@@ -69,6 +69,8 @@ format:
     fig-format: retina
     smooth-scroll: true
     link-external-newwindow: true
+    # internal: the site itself, and a local preview
+    link-external-filter: '^(?:https?:)\/\/(?:amootoovaloo\.github\.io\/emumoped|localhost|127\.0\.0\.1)'
 
 metadata-files:
   - api/_sidebar.yml
