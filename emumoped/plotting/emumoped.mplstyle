@@ -1,0 +1,56 @@
+# emumoped figure style (the family of emupk and emuflow): white, paper-like, serif text that matches the LaTeX maths.
+# Use:  from emumoped.plotting import use_style; use_style()
+
+# Text: STIX serif for both text and maths (bundled with matplotlib, no LaTeX needed)
+font.family         : STIXGeneral
+mathtext.fontset    : stix
+font.size           : 12
+axes.labelsize      : 13
+axes.titlesize      : 12
+legend.fontsize     : 11
+xtick.labelsize     : 11
+ytick.labelsize     : 11
+
+# Figure
+figure.figsize      : 7, 4.6
+figure.dpi          : 110
+figure.facecolor    : white
+savefig.dpi         : 220
+savefig.bbox        : tight
+savefig.facecolor   : white
+
+# Axes: full thin frame, ticks inside on all four sides (astronomy convention)
+axes.facecolor      : white
+axes.edgecolor      : 3a3a3a
+axes.linewidth      : 0.8
+axes.labelcolor     : 191919
+axes.titlecolor     : 191919
+axes.grid           : False
+axes.axisbelow      : True
+axes.prop_cycle     : cycler('color', ['0f9d8a', 'f2a541', 'd1495b'])
+
+xtick.direction     : in
+ytick.direction     : in
+xtick.top           : True
+ytick.right         : True
+xtick.minor.visible : True
+ytick.minor.visible : True
+xtick.major.size    : 5
+ytick.major.size    : 5
+xtick.minor.size    : 2.5
+ytick.minor.size    : 2.5
+xtick.major.width   : 0.8
+ytick.major.width   : 0.8
+xtick.minor.width   : 0.6
+ytick.minor.width   : 0.6
+xtick.color         : 3a3a3a
+ytick.color         : 3a3a3a
+xtick.labelcolor    : 191919
+ytick.labelcolor    : 191919
+
+# Lines and legend
+lines.linewidth     : 2.0
+lines.solid_capstyle: round
+lines.dash_capstyle : round
+legend.frameon      : False
+legend.handlelength : 2.4

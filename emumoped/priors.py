@@ -71,6 +71,10 @@ class Prior:
         rng = np.random.default_rng(seed)
         return np.column_stack([d.rvs(n, random_state=rng) for d in self._dists()])
 
+    def ranges(self) -> dict[str, tuple[float, float]]:
+        """The low and high edges of the uniform parameters, for example to bound the smoothing of figures."""
+        return {name: (a, b) for name, (kind, a, b) in self.parameters.items() if kind == "uniform"}
+
     def scale(self) -> np.ndarray:
         """A typical scale of each parameter: the width of a uniform, the std of a normal."""
         return np.array([b - a if kind == "uniform" else b for kind, a, b in self.parameters.values()])
