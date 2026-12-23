@@ -1,28 +1,48 @@
 ---
-title: ""
+title: "emumoped"
 toc: false
-page-layout: full
-back-to-top-navigation: false
-body-classes: em-cover
+page-layout: article
+body-classes: em-home
 ---
 
 ```{=html}
-<section class="em-landing">
-  <div class="em-aurora"></div>
-  <div class="em-left">
-    <div class="visually-hidden" role="heading" aria-level="1">emumoped</div>
-    <img class="em-lockup" src="assets/emumoped-lockup-1200.png" alt="emumoped">
-    <p class="em-tagline">Gaussian Process emulators of MOPED-compressed data: parameter inference with an expensive model, tens of times faster, and the Bayesian evidence from the chains.</p>
-    <nav class="em-pills">
-      <a class="primary" href="get-started.html">Get started</a>
-      <a href="how-it-works.html">How it works</a>
-      <a href="examples/jla.html">Examples</a>
-      <a href="api/index.html">API</a>
-    </nav>
-  </div>
-  <div class="em-right">
-    <img class="em-cover-figure" src="assets/cover.png" alt="The posterior of Omega_m and w0 of the JLA supernovae: the emulator (filled) on the exact model (dashed)">
-    <p class="em-cover-caption">JLA supernovae: the emulator (filled) on the exact model (dashed), about 40 times faster.</p>
-  </div>
+<section class="em-hero">
+  <img class="em-banner" src="assets/emumoped-banner.png" alt="emumoped">
+  <p class="em-lead">Gaussian Process emulators of MOPED-compressed data: parameter inference with an expensive
+    model, tens of times faster, with the Bayesian evidence from the chains.</p>
+  <nav class="em-buttons">
+    <a class="primary" href="get-started.html">Get started</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="examples/jla.html">Examples</a>
+    <a href="api/index.html">API</a>
+  </nav>
 </section>
+
+<h2 class="em-section-title">Watch it learn</h2>
+<p class="em-section-lead">One MOPED coefficient of the JLA supernovae, as a function of Ω<sub>m</sub>. With a few runs
+  of the exact model, the Gaussian Process already follows it, and says how sure it is.</p>
+<div id="em-demo" class="em-demo"><p class="em-section-lead">Loading the figure…</p></div>
+<script type="module">
+  const host = document.getElementById("em-demo");
+  try {
+    const { mount } = await import(new URL("assets/demo.js", document.baseURI));
+    await mount(host, new URL("assets", document.baseURI).href);
+  } catch (error) {
+    console.warn("The figure could not start.", error);
+    host.innerHTML = '<p class="em-section-lead">The figure could not be loaded.</p>';
+  }
+</script>
+
+<h2 class="em-section-title">In four steps</h2>
+<p class="em-section-lead">The method of Mootoovaloo et al. (2020).</p>
+<nav class="em-steps">
+  <a class="compress" href="how-it-works.html#compression"><strong>Compress</strong>
+    <span>MOPED turns the data into one number per parameter, of unit variance, losing nothing at the best fit.</span></a>
+  <a class="emulate" href="how-it-works.html#emulation"><strong>Emulate</strong>
+    <span>A few hundred runs of the expensive model train one Gaussian Process per number.</span></a>
+  <a class="sample" href="how-it-works.html#inference"><strong>Sample</strong>
+    <span>emcee samples the posterior, with the emulator's uncertainty marginalised exactly.</span></a>
+  <a class="evidence" href="how-it-works.html#evidence"><strong>Evidence</strong>
+    <span>MCEvidence gives the Bayesian evidence from the samples themselves.</span></a>
+</nav>
 ```

@@ -1,10 +1,11 @@
-"""Copy what the documentation shows from the runs of the examples, and draw the figure of its cover.
+"""Copy what the documentation shows from the runs of the examples, and compute its interactive figure.
 
     uv run python -m examples.jla.sample        # first: the chains
     uv run python -m tools.make_docs_data
 
 Writes docs/data/jla/ (the three chains, thinned, and the emulator's training and test
-errors) and docs/assets/cover.png. The documentation then builds without running the
+errors) and docs/assets/demo.json (the interactive figure of the landing page). The
+documentation then builds without running the
 examples again.
 """
 
@@ -17,12 +18,18 @@ import matplotlib
 matplotlib.use("Agg")  # figures are only written to files
 
 import numpy as np  # noqa: E402
-from getdist import MCSamples, plots  # noqa: E402
 
-from emumoped import Chain, Emulator, Prior  # noqa: E402
+from emumoped import (  # noqa: E402
+    Chain,
+    Compression,
+    Emulator,
+    GPSettings,
+    fit_gp,
+    latin_hypercube,  # noqa: E402
+)
 from emumoped.logs import enable_logging  # noqa: E402
-from emumoped import plotting  # noqa: E402
 from examples.config import config  # noqa: E402
+from examples.jla.model import JLAModel  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -51,40 +58,48 @@ def copy_jla() -> dict[str, Chain]:
     return chains
 
 
-def cover(chains: dict[str, Chain]) -> None:
-    """The omega_m - w0 contours of the exact model (dashed) and the emulator (teal), for the dark cover."""
-    plotting.use_style(dark=True)
-    colours, labels = plotting.plot_settings.colors, plotting.plot_settings.labels
-    ranges = Prior(config.jla.prior).ranges()
-    names = ["omega_m", "w0"]
+def emulator_demo() -> None:
+    """The interactive figure of the landing page: a GP learning one MOPED coefficient of JLA.
 
-    def samples(chain: Chain, label: str) -> MCSamples:
-        idx = [chain.names.index(n) for n in names]
-        return MCSamples(samples=chain.samples[:, idx], names=names,
-                         labels=[labels[n] for n in names], label=label,
-                         ranges={n: ranges[n] for n in names}, settings={"smooth_scale_2D": 0.4})  # fmt: skip
+    The coefficient with the widest range, as a function of omega_m at the best fit of the other
+    parameters, from the exact model on a grid; and, for each number of training runs, the
+    mean and standard deviation of a GP trained on that many runs (Latin hypercube in omega_m).
+    """
+    runs = config.paths.jla_runs
+    model = JLAModel.read(config.paths.jla_data, config.jla.hubble)
+    compression = Compression.read(runs / "compression.npz")
+    with np.load(runs / "best_fit.npz") as f:
+        w0 = float(f["best_fit"][1])
+    low, high = config.jla.bounds[0]
 
-    g = plots.get_single_plotter(width_inch=6.0, ratio=0.82)
-    g.settings.axes_fontsize = 13
-    g.settings.axes_labelsize = 18
-    g.settings.legend_fontsize = 13
-    g.settings.figure_legend_frame = False
-    g.settings.legend_frame = False
-    g.settings.alpha_filled_add = 0.6
-    g.settings.solid_contour_palefactor = 0.2
-    colors = [colours["first"], colours["reference"]]
-    g.plot_2d([samples(chains["emulator_marginal"], "emulator"), samples(chains["simulator"], "exact model")],
-              names, filled=[True, False], colors=colors, ls=["-", "--"], lws=[1.4, 1.6])  # fmt: skip
-    g.add_legend(["emulator", "exact model"], legend_loc="upper right")
-    path = config.paths.root / "docs" / "assets" / "cover.png"
-    g.export(str(path), dpi=180)
-    log.info("drew %s", path)
+    def coefficients(omega_m: np.ndarray) -> np.ndarray:
+        return np.array([compression.compress(model.distance_moduli(np.array([om, w0]))) for om in omega_m])
+
+    grid = np.linspace(low, high, 161)
+    exact_all = coefficients(grid)
+    index = int(np.argmax(np.ptp(exact_all, axis=0)))
+    exact = exact_all[:, index]
+    frames = []
+    for n in (3, 4, 5, 6, 8, 10, 12, 15, 20, 25):
+        x = latin_hypercube(n, [(low, high)], seed=3)
+        y = coefficients(x[:, 0])[:, index]
+        gp = fit_gp(x, y, GPSettings(restarts=4, seed=1))
+        mean, var = gp.predict(grid[:, None])
+        frames.append({"n": n, "x": np.round(x[:, 0], 5).tolist(), "y": np.round(y, 4).tolist(),
+                       "mean": np.round(mean, 4).tolist(), "sd": np.round(np.sqrt(var), 4).tolist(),
+                       "error": float(np.max(np.abs(mean - exact)))})  # fmt: skip
+    demo = {"parameter": "omega_m", "w0": w0, "coefficient": index, "grid": np.round(grid, 5).tolist(),
+            "exact": np.round(exact, 4).tolist(), "frames": frames}  # fmt: skip
+    path = config.paths.root / "docs" / "assets" / "demo.json"
+    path.write_text(json.dumps(demo, separators=(",", ":")))
+    log.info("wrote %s: errors %s (noise = 1)", path, [round(f["error"], 4) for f in frames])
 
 
 def main() -> int:
-    """Copy the data of the documentation and draw its cover."""
+    """Copy the data of the documentation and compute its interactive figure."""
     enable_logging(everything=True, file=config.paths.log_file("tools.make_docs_data"))
-    cover(copy_jla())
+    copy_jla()
+    emulator_demo()
     return 0
 
 

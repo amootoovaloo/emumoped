@@ -1,28 +1,33 @@
 /*-- scss:defaults --*/
-// night: teal, amber and rose on ink
-$body-bg: #07090b;
-$body-color: #ecf2f1;
-$body-secondary: #a5b4b1;
-$nav-tabs-link-active-color: #ecf2f1;
+// night: ink, with the teal, amber and rose of the logo
+$body-bg: #0b0e0f;
+$body-color: #ecf1ef;
+$body-secondary: #a8b3b0;
+$nav-tabs-link-active-color: #ecf1ef;
 $nav-tabs-link-active-bg: transparent;
 $primary: #3fd5c4;
-$secondary: #161d1d;
-$link-color: #ffc46b;
-$navbar-bg: #07090b;
-$navbar-fg: #ecf2f1;
-$footer-bg: #07090b;
-$code-bg: #121a1a;
+$secondary: #161c1c;
+$link-color: #5fe0d0;
+$navbar-bg: #0b0e0f;
+$navbar-fg: #ecf1ef;
+$navbar-hl: #3fd5c4;
+$footer-bg: #0b0e0f;
+$code-bg: #131a1a;
 $code-color: #7fe3d6;
-$code-block-bg: #0c1212;
+$code-block-bg: #0f1515;
 $code-block-border-left: #3fd5c4;
-$code-block-color: #ecf2f1;
-$border-color: #1c2626;
-$table-border-color: #1c2626;
-$font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-$headings-font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
-$font-family-monospace: "JetBrains Mono", ui-monospace, Menlo, monospace;
+$code-block-color: #ecf1ef;
+$border-color: #1e2727;
+$table-border-color: #1e2727;
+$font-family-sans-serif: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$headings-font-family: "Fraunces", Georgia, serif;
+$font-family-monospace: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 $headings-font-weight: 600;
 
 /*-- scss:rules --*/
 :root { --em-joint: #ffc46b; --em-a: #3fd5c4; --em-b: #ffc46b; --em-c: #ff7a8a; --em-d: #6fb3ff;
-        --em-card: #0c1212; --em-glow: rgba(63, 213, 196, .16); --em-muted: #a5b4b1; }
+        --em-card: #111818; --em-glow: rgba(63, 213, 196, .12); --em-muted: #a8b3b0; }
+.navbar { border-bottom: 1px solid #1e2727; }
+.em-buttons a.primary { color: #0b0e0f !important; }
+.em-steps a.compress { --step: #3fd5c4; } .em-steps a.emulate { --step: #ffc46b; }
+.em-steps a.sample { --step: #ff7a8a; } .em-steps a.evidence { --step: #6fb3ff; }

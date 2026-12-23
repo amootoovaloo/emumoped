@@ -22,9 +22,9 @@ website:
     location: navbar
     type: overlay
   navbar:
-    logo: assets/emumoped-lockup-1200.png
-    logo-alt: emumoped
-    title: false
+    logo: assets/emumoped-icon-512.png
+    logo-alt: ""
+    title: "emumoped"
     background: primary
     left:
       - text: Get started
@@ -53,7 +53,7 @@ format:
     theme:
       light: [cosmo, theme/day.scss]
       dark: [cosmo, theme/night.scss]
-    respect-user-color-scheme: true
+    respect-user-color-scheme: false   # light first; dark a click away
     css: theme/site.css
     include-after-body: theme/interactive.html
     toc: true
