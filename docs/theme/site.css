@@ -133,8 +133,10 @@ body.quarto-dark .panel-tabset .nav-tabs .nav-link.active { color: #eceef6; bord
 
 /* ---------- landing page: one screen, without scrolling ---------- */
 .em-home #title-block-header { display: none; }
-.em-home main.content { grid-column: screen-start-inset / screen-end-inset; max-width: 100rem; margin: 0 auto;
-  padding: 0 clamp(1rem, 3vw, 3rem); width: 100%; }
+.em-home main.content { max-width: 100rem; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 3rem); width: 100%; }
+@media (min-width: 992px) {  /* the grid of the page: across the whole screen (on small screens it has one column) */
+  .em-home main.content { grid-column: screen-start-inset / screen-end-inset; }
+}
 .em-home #quarto-content { padding-top: 0; }
 /* the four links of the navbar, as buttons beside the wordmark */
 .em-home .navbar-nav.me-auto { gap: .5rem; margin-left: .8rem; }
