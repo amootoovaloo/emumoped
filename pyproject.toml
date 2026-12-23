@@ -45,6 +45,7 @@ include = ["/emumoped", "/README.md", "/LICENSE", "/LICENSES", "/CITATION.cff"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # the examples, for their tests
 
 [tool.ruff]
 line-length = 120

@@ -2,7 +2,7 @@
 # the documentation (running its pages), published at https://amootoovaloo.github.io/emumoped/
 # on every push to main. (Repository settings -> Pages -> Source must be "GitHub Actions".)
 # The examples are not run: their chains take hours. The pages read the results copied to
-# docs/data/ by tools/make_docs_data.py, and CLASS (the kids extra) is not installed.
+# docs/data/ by examples/*/docs_data.py, and CLASS (the kids extra) is not installed.
 name: CI
 
 on:

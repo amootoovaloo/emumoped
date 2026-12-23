@@ -8,14 +8,15 @@ CLASS runs at ``config.kids.importance_samples`` samples of ``config.kids.import
 sample is weighted by the ratio of the exact posterior to the emulator's; the weighted
 samples are a sample of the exact posterior. If the emulator is right, the weights are
 nearly equal and the effective sample size is close to the number of samples. Writes
-examples/kids450/runs/exact_importance.npz.
+examples/kids450/runs/exact.npz.
 """
 
 import logging
 import sys
 
 from emumoped import Chain, Compression, Prior, importance_sample
-from emumoped.logs import console, enable_logging, table
+from emumoped.logs import enable_logging
+from examples.common import print_comparison
 from examples.config import config
 from examples.kids450.sample import exact_posterior
 from examples.parallel import ParallelModel
@@ -35,16 +36,10 @@ def main() -> int:
         exact = importance_sample(emulated, posterior.log_prob, s.importance_samples, "exact model (CLASS)")
     finally:
         parallel.close()
-    exact.save(runs / "exact_importance.npz")
+    exact.save(runs / "exact.npz")
 
-    rows = []
-    for i, p in enumerate(s.names):
-        shift = (emulated.mean()[i] - exact.mean()[i]) / exact.std()[i]
-        rows.append([p, f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}",
-                     f"{emulated.mean()[i]:.4f} ± {emulated.std()[i]:.4f}", f"{shift:+.2f}σ"])  # fmt: skip
-    console.print(table(f"Exact model by importance sampling: effective sample size "
-                        f"{exact.effective_sample_size():.0f} of {len(exact)}",
-                        ["parameter", "exact model", emulated.label, "shift"], rows))  # fmt: skip
+    print_comparison({"exact": exact, s.importance_chain: emulated})
+    log.info("effective sample size %.0f of %d", exact.effective_sample_size(), len(exact))
     return 0
 
 

@@ -19,6 +19,7 @@ uv run --extra kids python -m examples.kids450.sample        # the emulator chai
 uv run --extra kids python -m examples.kids450.importance    # the exact model, with CLASS          (about 15 min)
 uv run --extra kids python -m examples.kids450.plot          # the plane of S8 and Omega_m
 uv run --extra kids python -m examples.kids450.evidence      # S8 and the evidence
+uv run --extra kids python -m examples.kids450.docs_data     # the copy for the documentation
 ```
 
 - **`emulate`** finds the best fit of the 48 band powers, runs CLASS on a Latin hypercube, and trains the emulator.

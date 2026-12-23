@@ -60,4 +60,4 @@ Name of the posterior, for figures and logs.
 log_prob(theta: ArrayLike) -> np.ndarray
 ```
 
-Log-posterior, up to a constant, of points of shape `(n, p)`; `-inf` outside the prior.
+Log-posterior $\ln[L\pi]$, normalised, of points of shape `(n, p)`; `-inf` outside the prior.

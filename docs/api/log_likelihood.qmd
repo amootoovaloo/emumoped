@@ -10,7 +10,7 @@ toc-title: "On this page"
 log_likelihood(data, mean, variance = None)
 ```
 
-Log-likelihood of compressed data, up to a constant; NumPy or JAX arrays.
+Log-likelihood of compressed data, normalised; NumPy or JAX arrays.
 
 
 ::: {.em-params}

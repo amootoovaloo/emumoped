@@ -1,0 +1,13 @@
+---
+title: "read_samples"
+pagetitle: "read_samples · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.read_samples`]{.em-path}
+
+```python
+read_samples(path: str | Path) -> Chain | WeightedSamples
+```
+
+Read a `Chain` or `WeightedSamples`, whichever the file holds.

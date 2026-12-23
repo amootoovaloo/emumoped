@@ -23,7 +23,7 @@ Sample a posterior with emcee, all walkers at once.
 The progress (step, acceptance, time left) is logged `settings.progress_lines`
 times. With a `checkpoint` file and `settings.save_every` steps, the chain so
 far is written there as it runs; if the file exists, from a run with the same
-walkers, start and seed, the run resumes from it, and gives the same chain as a
+walkers, start, seed and moves, the run resumes from it, and gives the same chain as a
 run that never stopped. The file is removed at the end.
 
 
@@ -46,7 +46,7 @@ The centre of the ball the walkers start in, usually the best fit.
 ::: {.em-param}
 [`settings`]{.em-pname} [`SamplerSettings`]{.em-ptype} [`= SamplerSettings()`]{.em-pdefault}
 
-Steps, walkers, burn-in, spread, seed, progress and checkpoints.
+Steps, walkers, burn-in, spread, seed, progress, checkpoints and moves.
 :::
 
 ::: {.em-param}
@@ -83,7 +83,7 @@ A `.npz` file for the checkpoints.
 ::: {.em-param}
 [`Chain`]{.em-ptype}
 
-The samples after burn-in, with their log-posterior.
+The samples of each walker after burn-in, with their log-posterior.
 :::
 
 :::

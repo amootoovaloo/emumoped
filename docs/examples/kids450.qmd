@@ -39,25 +39,16 @@ print("\n".join(rows))
 
 ```{python}
 #| echo: false
-import sys
-
-sys.path.insert(0, "../..")  # the repository, for the settings of the examples
-import json
 from pathlib import Path
 
-import numpy as np
-import emumoped
 from emumoped.plotting import light_and_dark, triangle
-from examples.config import config
+from examples.common import largest, markdown_comparison, read_docs, titles
+from examples.kids450.plane import s8_plane
 
 data = Path("../data/kids450")
-summary = json.loads((data / "summary.json").read_text())
-chain_names = ("exact_importance", "emulator_mean", "emulator_marginal")
-chains = {n: emumoped.Chain.read(data / f"{n}.npz") for n in chain_names if (data / f"{n}.npz").exists()}
-s8 = {n: np.load(data / f"{n}_s8.npy")[:, 2] for n in chain_names if (data / f"{n}_s8.npy").exists()}
-done = {"exact_importance", "emulator_mean"} <= set(chains)  # the marginalised chain is optional
-titles = {"exact_importance": "Exact model", "emulator_mean": "Emulator, mean", "emulator_marginal": "Emulator, marginalised"}
-shown_chains = [n for n in chain_names if n in chains]
+chains, summary = read_docs(data)
+plane = s8_plane(data)
+done = {"exact", "emulator_mean"} <= set(chains)  # the marginalised chain is optional
 ```
 
 ## What is emulated
@@ -100,35 +91,15 @@ the same samples of the chain.
 ```{python}
 #| echo: false
 #| output: asis
-if not done:
-    print("::: {.callout-note}\nThe chains are running; this section fills in when they finish.\n:::")
-else:
-    labels = {"omega_cdm": "$\\omega_\\mathrm{cdm}$", "omega_b": "$\\omega_b$", "ln_As": "$\\ln(10^{10}A_s)$",
-              "n_s": "$n_s$", "h": "$h$", "A_bary": "$A_\\mathrm{bary}$", "m_nu": "$\\sum m_\\nu$",
-              "A_IA": "$A_\\mathrm{IA}$", "A_n1": "$A_{n,1}$", "A_n2": "$A_{n,2}$", "A_n3": "$A_{n,3}$"}
-    exact = chains["exact_importance"]
-    rows = ["| | " + " | ".join(titles[n] for n in shown_chains) + " |", "|---|" + "--:|" * len(shown_chains)]
-    for i, n in enumerate(exact.names):
-        cells = [f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
-        for name in shown_chains[1:]:
-            c = chains[name]
-            shift = (c.mean()[i] - exact.mean()[i]) / exact.std()[i]
-            cells.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f} ({shift:+.2f}σ)")
-        rows.append(f"| {labels[n]} | " + " | ".join(cells) + " |")
-    print("\n".join(rows))
+waiting = "::: {.callout-note}\nThe chains are running; this section fills in when they finish.\n:::"
+print(markdown_comparison(chains) if done else waiting)
 ```
 
 ```{python}
 #| echo: false
 #| renderings: [light, dark]
 if done:
-    plane = {}  # Omega_m and S8 from CLASS, at the same samples; the exact model has their weights
-    for name, label in (("exact_importance", "exact model"), ("emulator_mean", "emulator")):
-        _, omega_m, s8_values = np.load(data / f"{name}_s8.npy").T
-        weights = chains[name].weights
-        plane[name] = emumoped.Chain(["omega_m", "S8"], np.column_stack([omega_m, s8_values]),
-                                     np.zeros(len(s8_values)), label, {}, weights)
-    light_and_dark(lambda: triangle(plane["exact_importance"], [plane["emulator_mean"]], width=4.5))
+    light_and_dark(lambda: triangle(plane["exact"], [plane["emulator_mean"]], width=4.5))
 ```
 
 ## $S_8$, speed and evidence
@@ -138,27 +109,14 @@ if done:
 #| output: asis
 r_hat, effective = float("nan"), float("nan")
 if not done:
-    print("::: {.callout-note}\nThe chains are running; this section fills in when they finish.\n:::")
+    print(waiting)
 else:
-    rows = ["| | $S_8$ | $\\ln Z$ | Time per evaluation |", "|---|--:|--:|--:|"]
-    for name in shown_chains:
-        c = chains[name]
-        if c.weights is None:
-            s = c.info["settings"]
-            ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
-        else:
-            ms = 1e3 * c.info["seconds"] / c.info["samples"]
-        weights = c.weights if c.weights is not None and len(c.weights) == len(s8.get(name, [])) else None
-        if name in s8:
-            mean = np.average(s8[name], weights=weights)
-            s8_cell = f"{mean:.3f} ± {np.sqrt(np.average((s8[name] - mean) ** 2, weights=weights)):.3f}"
-        else:
-            s8_cell = "–"
-        z = summary["log_evidence"].get(name, float("nan"))
-        rows.append(f"| {titles[name]} | {s8_cell} | {z:.2f} | {ms:.1f} ms |")
-    print("\n".join(rows))
-    r_hat = max(summary["gelman_rubin"]["emulator_mean"].values())
-    effective = chains["exact_importance"].effective_sample_size() / len(chains["exact_importance"])
+    print("| | $S_8$ | $\\ln Z$ | Time per evaluation |\n|---|--:|--:|--:|")
+    for name, entry in summary["chains"].items():
+        s8 = f"{plane[name].mean()[1]:.3f} ± {plane[name].std()[1]:.3f}" if name in plane else "–"
+        print(f"| {titles[name]} | {s8} | {entry['log_evidence']:.2f} | {1e3 * entry['seconds_per_evaluation']:.1f} ms |")
+    r_hat = largest(summary["chains"]["emulator_mean"]["gelman_rubin"])
+    effective = summary["chains"]["exact"]["effective_sample_size"] / len(chains["exact"])
 ```
 
 $S_8 = \sigma_8\sqrt{\Omega_m/0.3}$ needs $\sigma_8$, which the emulator does not give: CLASS

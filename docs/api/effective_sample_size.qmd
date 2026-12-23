@@ -1,0 +1,13 @@
+---
+title: "effective_sample_size"
+pagetitle: "effective_sample_size · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.effective_sample_size`]{.em-path}
+
+```python
+effective_sample_size(weights: ArrayLike) -> float
+```
+
+$N_\mathrm{eff} = (\sum_i w_i)^2 / \sum_i w_i^2$: how many samples of equal weight these are worth.

@@ -44,7 +44,7 @@ Gaussian Processes in JAX, one per output, trained on a Latin hypercube.
 ::: {.em-api-group}
 ## Inference
 
-The likelihood of compressed data, with or without the uncertainty of the emulator; sampling it, checking convergence, and reweighting to the exact model.
+The likelihood of compressed data, with or without the uncertainty of the emulator, and sampling it.
 
 ::: {.em-api-list}
 
@@ -52,15 +52,33 @@ The likelihood of compressed data, with or without the uncertainty of the emulat
 
 [[class]{.em-kind .em-class}[Posterior]{.em-card-name}[The posterior of compressed data: a prior times their likelihood.]{.em-card-text}](Posterior.qmd)
 
-[[func]{.em-kind .em-func}[log_likelihood]{.em-card-name}[Log-likelihood of compressed data, up to a constant; NumPy or JAX arrays.]{.em-card-text}](log_likelihood.qmd)
+[[func]{.em-kind .em-func}[log_likelihood]{.em-card-name}[Log-likelihood of compressed data, normalised; NumPy or JAX arrays.]{.em-card-text}](log_likelihood.qmd)
 
 [[func]{.em-kind .em-func}[sample]{.em-card-name}[Sample a posterior with emcee, all walkers at once.]{.em-card-text}](sample.qmd)
 
-[[class]{.em-kind .em-class}[Chain]{.em-card-name}[Samples of a posterior, with their log-posterior, and their weights if they have some.]{.em-card-text}](Chain.qmd)
+[[class]{.em-kind .em-class}[Chain]{.em-card-name}[Samples of a posterior from MCMC, walker by walker, with their log-posterior.]{.em-card-text}](Chain.qmd)
+
+:::
+:::
+
+::: {.em-api-group}
+## Checks
+
+Whether the chains have converged, and the emulator against the exact model.
+
+::: {.em-api-list}
 
 [[func]{.em-kind .em-func}[gelman_rubin]{.em-card-name}[The split $\hat{R}$ of Gelman and Rubin (1992), as in Gelman et al. (2013), for each parameter.]{.em-card-text}](gelman_rubin.qmd)
 
+[[func]{.em-kind .em-func}[autocorrelation_time]{.em-card-name}[The integrated autocorrelation time of each parameter, in steps, averaged over the chains (emcee).]{.em-card-text}](autocorrelation_time.qmd)
+
 [[func]{.em-kind .em-func}[importance_sample]{.em-card-name}[The samples of a chain, reweighted to another posterior.]{.em-card-text}](importance_sample.qmd)
+
+[[class]{.em-kind .em-class}[WeightedSamples]{.em-card-name}[Samples of a posterior with a weight each, such as from `importance_sample`.]{.em-card-text}](WeightedSamples.qmd)
+
+[[func]{.em-kind .em-func}[effective_sample_size]{.em-card-name}[$N_\mathrm{eff} = (\sum_i w_i)^2 / \sum_i w_i^2$: how many samples of equal weight these are worth.]{.em-card-text}](effective_sample_size.qmd)
+
+[[func]{.em-kind .em-func}[read_samples]{.em-card-name}[Read a `Chain` or `WeightedSamples`, whichever the file holds.]{.em-card-text}](read_samples.qmd)
 
 :::
 :::

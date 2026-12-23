@@ -20,7 +20,7 @@ import sys
 
 import numpy as np
 
-from emumoped import Chain, Compression, Emulator, Posterior, Prior, sample
+from emumoped import Compression, Emulator, Posterior, Prior, sample
 from emumoped.logs import console, enable_logging, table
 from examples.config import config
 from examples.kids450.emulate import emulated_band_powers
@@ -30,7 +30,6 @@ from examples.parallel import ParallelModel
 log = logging.getLogger(__name__)
 
 emulator_chains = ("emulator_mean", "emulator_marginal")
-chain_names = ("exact_importance", *emulator_chains)  # the exact model first: the reference
 
 
 def cheap_parts(model: KiDSModel, compression: Compression) -> tuple[np.ndarray, np.ndarray]:
@@ -66,12 +65,6 @@ def exact_posterior(compression: Compression, prior: Prior, parallel: ParallelMo
                      "exact model (CLASS)")  # fmt: skip
 
 
-def read_chains() -> dict[str, Chain]:
-    """The chains written so far: the emulator chains, and the exact model by importance sampling."""
-    runs = config.paths.kids_runs
-    return {n: Chain.read(runs / f"{n}.npz") for n in chain_names if (runs / f"{n}.npz").exists()}
-
-
 def main(names: list[str]) -> int:
     """Run the chains of the emulator (``config.kids.chains``, or those named) and print their means."""
     enable_logging(everything=True, file=config.paths.log_file("kids450.sample"))
@@ -94,7 +87,7 @@ def main(names: list[str]) -> int:
         log.info("wrote %s; examples.kids450.plot draws the chains written so far", runs / f"{name}.npz")
 
     for name, chain in chains.items():
-        rows = [[p, f"{chain.mean()[i]:.4f}", f"{chain.std()[i]:.4f}", f"{chain.info['gelman_rubin'][p]:.4f}"]
+        rows = [[p, f"{chain.mean()[i]:.4f}", f"{chain.std()[i]:.4f}", f"{chain.gelman_rubin()[p]:.4f}"]
                 for i, p in enumerate(s.names)]  # fmt: skip
         console.print(table(chain.label, ["parameter", "mean", "std", "R-hat"], rows))
     return 0

@@ -1,0 +1,43 @@
+---
+title: "autocorrelation_time"
+pagetitle: "autocorrelation_time · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.autocorrelation_time`]{.em-path}
+
+```python
+autocorrelation_time(samples: ArrayLike) -> np.ndarray
+```
+
+The integrated autocorrelation time of each parameter, in steps, averaged over the chains (emcee).
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`samples`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+The samples of shape `(steps, chains, p)`.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`np.ndarray`]{.em-ptype}
+
+The time of each parameter, of shape `(p,)`. Samples of one chain this many
+:::
+
+::: {.em-param}
+[`np.ndarray`]{.em-ptype}
+
+steps apart are nearly independent.
+:::
+
+:::

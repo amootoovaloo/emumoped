@@ -19,15 +19,15 @@ Only the six MOPED coefficients of the distances, as functions of $(\Omega_m, w_
 #| echo: false
 import sys
 
-sys.path.insert(0, "../..")  # the repository, for the settings of the examples
-import json
-import numpy as np
+sys.path.insert(0, "../..")  # the repository, for the settings and the helpers of the examples
+from pathlib import Path
+
 import emumoped
 from emumoped.plotting import light_and_dark, triangle
+from examples.common import largest, markdown_comparison, read_docs, titles
 from examples.config import config
 
-chains = {n: emumoped.Chain.read(f"../data/jla/{n}.npz") for n in ("simulator", "emulator_mean", "emulator_marginal")}
-summary = json.loads(open("../data/jla/summary.json").read())
+chains, summary = read_docs(Path("../data/jla"))
 ```
 
 ## The emulator
@@ -48,26 +48,15 @@ emulator, and the emulator with its uncertainty marginalised.
 ```{python}
 #| echo: false
 #| output: asis
-names = chains["simulator"].names
-labels = {"omega_m": "$\\Omega_m$", "w0": "$w_0$", "M": "$M$", "delta_M": "$\\Delta_M$",
-          "alpha": "$\\alpha$", "beta": "$\\beta$"}
-exact = chains["simulator"]
-rows = ["| | Exact model | Emulator, mean | Emulator, marginalised |", "|---|--:|--:|--:|"]
-for i, n in enumerate(names):
-    cells = [f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
-    for name in ("emulator_mean", "emulator_marginal"):
-        c = chains[name]
-        cells.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f} ({(c.mean()[i] - exact.mean()[i]) / exact.std()[i]:+.2f}σ)")
-    rows.append(f"| {labels[n]} | " + " | ".join(cells) + " |")
-print("\n".join(rows))
+print(markdown_comparison(chains))
 ```
 
 ```{python}
 #| echo: false
 #| renderings: [light, dark]
-exact.label, chains["emulator_marginal"].label = "exact model", "emulator"
-light_and_dark(lambda: triangle(exact, [chains["emulator_marginal"]], width=6.5,
-                                ranges=emumoped.Prior(config.jla.prior).ranges()))
+chains["exact"].label, chains["emulator_marginal"].label = "exact model", "emulator"
+ranges = emumoped.Prior(config.jla.prior).ranges()
+light_and_dark(lambda: triangle(chains["exact"], [chains["emulator_marginal"]], width=6.5, ranges=ranges))
 ```
 
 ## Speed and evidence
@@ -75,24 +64,17 @@ light_and_dark(lambda: triangle(exact, [chains["emulator_marginal"]], width=6.5,
 ```{python}
 #| echo: false
 #| output: asis
-p = len(names)
-rows = ["| | Time per evaluation | $\\ln Z$ (MCEvidence) | Largest $\\hat{R}$ |", "|---|--:|--:|--:|"]
-for name, label in (("simulator", "Exact model"), ("emulator_mean", "Emulator, mean"),
-                    ("emulator_marginal", "Emulator, marginalised")):
-    c = chains[name]
-    s = c.info["settings"]
-    ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
-    z = summary["log_evidence"][name]  # from the independent samples of the full chain
-    r_hat = max(summary["gelman_rubin"][name].values())
-    rows.append(f"| {label} | {ms:.2f} ms | {z:.2f} | {r_hat:.4f} |")
-print("\n".join(rows))
+print("| | Time per evaluation | $\\ln Z$ | Largest $\\hat{R}$ |\n|---|--:|--:|--:|")
+for name, entry in summary["chains"].items():
+    print(f"| {titles[name]} | {1e3 * entry['seconds_per_evaluation']:.2f} ms | {entry['log_evidence']:.2f} "
+          f"| {largest(entry['gelman_rubin']):.4f} |")
 ```
 
 $\hat{R}$ is the split Gelman–Rubin statistic of each parameter, with the walkers as the chains;
 the largest of the six is shown, and values below 1.01 mean the chains have converged. The
 evidence uses the samples of each walker two autocorrelation times apart, and that of the three
-agrees within the noise of the estimator. The emulator's marginalised uncertainty changes nothing here: its error is far
-below the noise.
+agrees within the noise of the estimator. The emulator's marginalised uncertainty changes
+nothing here: its error is far below the noise.
 
 ## Run it
 
@@ -101,6 +83,7 @@ uv run python -m examples.jla.emulate     # best fit, MOPED, the emulator
 uv run python -m examples.jla.sample      # the three chains
 uv run python -m examples.jla.evidence    # their evidence
 uv run python -m examples.jla.plot        # the triangle plot
+uv run python -m examples.jla.docs_data   # the copy for these pages
 ```
 
 The settings are in `examples/config.py` (`config.jla`).

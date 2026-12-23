@@ -59,8 +59,11 @@ covariance $\boldsymbol{\Sigma}$), is exact:
 
 $$
 \ln L(\boldsymbol{\theta}) = -\frac{1}{2}\left[\mathbf{r}^\top(\mathbf{I} + \boldsymbol{\Sigma})^{-1}\mathbf{r}
-+ \ln|\mathbf{I} + \boldsymbol{\Sigma}|\right] + \text{const}, \qquad \mathbf{r} = \mathbf{y} - \boldsymbol{\mu}(\boldsymbol{\theta}).
++ \ln|\mathbf{I} + \boldsymbol{\Sigma}|\right] - \frac{p}{2}\ln 2\pi, \qquad \mathbf{r} = \mathbf{y} - \boldsymbol{\mu}(\boldsymbol{\theta}).
 $$
+
+It is normalised, and so is the prior, so the log-posterior of every sample is
+$\ln[L(\boldsymbol{\theta})\pi(\boldsymbol{\theta})]$, which the evidence needs as it is.
 
 With one GP per compressed number, $\boldsymbol{\Sigma}$ is diagonal. If the emulator predicts
 something that is compressed afterwards (the band powers of KiDS-450), it is
@@ -111,6 +114,7 @@ neighbours within one set tend to be mutual, which makes the estimate noisier. I
 samples, such as the repeated points of rejected moves of MCMC, are merged into one sample
 with their total weight. The samples must be nearly independent: samples of one walker a few
 steps apart lie close to each other, which raises the estimated density and so the evidence
-(by about 0.5 for a two-dimensional Gaussian). `Chain.independent` keeps those of each walker two
-autocorrelation times apart. `emumoped.log_evidence` rewrites the algorithm of
+(by about 0.5 for a two-dimensional Gaussian). `chain.log_evidence()` keeps those of each walker
+two autocorrelation times apart (`Chain.independent`), and gives the estimate with the nearest
+neighbour. `emumoped.log_evidence` rewrites the algorithm of
 [MCEvidence](https://github.com/yabebalFantaye/MCEvidence) (MIT licence).

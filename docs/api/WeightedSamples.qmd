@@ -1,0 +1,116 @@
+---
+title: "WeightedSamples"
+pagetitle: "WeightedSamples · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.WeightedSamples`]{.em-path}
+
+```python
+WeightedSamples(
+    names: list[str],
+    samples: np.ndarray,
+    log_prob: np.ndarray,
+    weights: np.ndarray,
+    label: str = '',
+    info: dict = dict(),
+)
+```
+
+Samples of a posterior with a weight each, such as from `importance_sample`.
+
+
+### <span class="em-kind em-attr">attr</span> names {#names}
+
+[`list[str]`]{.em-ptype}
+
+Names of the parameters.
+
+
+### <span class="em-kind em-attr">attr</span> samples {#samples}
+
+[`np.ndarray`]{.em-ptype}
+
+The samples, of shape `(n, p)`.
+
+
+### <span class="em-kind em-attr">attr</span> log_prob {#log_prob}
+
+[`np.ndarray`]{.em-ptype}
+
+The log-posterior of each, of shape `(n,)`.
+
+
+### <span class="em-kind em-attr">attr</span> weights {#weights}
+
+[`np.ndarray`]{.em-ptype}
+
+The weight of each, summing to 1.
+
+
+### <span class="em-kind em-attr">attr</span> label {#label}
+
+[`str`]{.em-ptype}
+
+Name of the samples, for figures.
+
+
+### <span class="em-kind em-attr">attr</span> info {#info}
+
+[`dict`]{.em-ptype}
+
+How they were made; from `importance_sample`, also `log_evidence`.
+
+
+### <span class="em-kind em-meth">meth</span> mean {#mean}
+
+```python
+mean() -> np.ndarray
+```
+
+Weighted mean of each parameter.
+
+
+### <span class="em-kind em-meth">meth</span> std {#std}
+
+```python
+std() -> np.ndarray
+```
+
+Weighted standard deviation of each parameter.
+
+
+### <span class="em-kind em-meth">meth</span> effective_sample_size {#effective_sample_size}
+
+```python
+effective_sample_size() -> float
+```
+
+How many samples of equal weight these are worth (see `effective_sample_size`).
+
+
+### <span class="em-kind em-meth">meth</span> log_evidence {#log_evidence}
+
+```python
+log_evidence() -> float
+```
+
+The log-evidence: from the importance weights if they made these samples, else MCEvidence.
+
+
+### <span class="em-kind em-meth">meth</span> save {#save}
+
+```python
+save(path: str | Path) -> None
+```
+
+Write the samples to a `.npz` file.
+
+
+### <span class="em-kind em-meth">meth</span> read {#read}
+
+```python
+read(path: str | Path) -> WeightedSamples
+```
+
+Read samples written by `save`.

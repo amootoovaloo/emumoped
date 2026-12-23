@@ -141,6 +141,18 @@ residuals() -> np.ndarray
 The standardised training outputs $z$ that the GP models.
 
 
+### <span class="em-kind em-meth">meth</span> prediction_arrays {#prediction_arrays}
+
+```python
+prediction_arrays() -> dict[str, np.ndarray]
+```
+
+What a prediction needs, as arrays: the whitening, the hyperparameters, alpha and the inverse of L.
+
+NumPy and SciPy, so that they can be built while JAX traces a prediction. `predict_from`
+takes them, and `Emulator` stacks those of its GPs to predict all their outputs at once.
+
+
 ### <span class="em-kind em-prop">prop</span> jax_predict {#jax_predict}
 
 Mean and variance as a pure JAX function of the inputs.

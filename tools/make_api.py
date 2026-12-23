@@ -37,9 +37,12 @@ sections = (
             ("Compression", "moped_vectors")),
     Section("Emulators", "Gaussian Processes in JAX, one per output, trained on a Latin hypercube.",
             ("latin_hypercube", "fit_gp", "GP", "Emulator")),
-    Section("Inference", "The likelihood of compressed data, with or without the uncertainty of the emulator; "
-            "sampling it, checking convergence, and reweighting to the exact model.",
-            ("Prior", "Posterior", "log_likelihood", "sample", "Chain", "gelman_rubin", "importance_sample")),
+    Section("Inference", "The likelihood of compressed data, with or without the uncertainty of the emulator, "
+            "and sampling it.",
+            ("Prior", "Posterior", "log_likelihood", "sample", "Chain")),
+    Section("Checks", "Whether the chains have converged, and the emulator against the exact model.",
+            ("gelman_rubin", "autocorrelation_time", "importance_sample", "WeightedSamples", "effective_sample_size",
+             "read_samples")),
     Section("Evidence", "The Bayesian evidence from the samples of a posterior (MCEvidence).",
             ("log_evidence", "Evidence")),
     Section("Settings", "How the Gaussian Processes are trained and the posterior sampled.",

@@ -12,17 +12,10 @@ importance_sample(
     log_target: Callable,
     samples: int | None = None,
     label: str = '',
-) -> Chain
+) -> WeightedSamples
 ```
 
 The samples of a chain, reweighted to another posterior.
-
-The chain is a sample of its own posterior $q$ (its `log_prob`); weights
-$w_i \propto p(\boldsymbol{\theta}_i)/q(\boldsymbol{\theta}_i)$ make it a sample of the
-target $p$. This checks an emulator with the exact model run only on (a thinned part
-of) its chain, instead of a whole chain of the exact model. If the two posteriors
-agree, the weights are nearly equal and the effective sample size is close to the
-number of samples; where the target has mass that the chain missed, it falls.
 
 
 ::: {.em-params}
@@ -31,15 +24,15 @@ number of samples; where the target has mass that the chain missed, it falls.
 ::: {.em-param}
 [`chain`]{.em-pname} [`Chain`]{.em-ptype}
 
-A chain of equal weights, such as that of an emulator.
+A chain of MCMC, such as that of an emulator.
 :::
 
 ::: {.em-param}
 [`log_target`]{.em-pname} [`Callable`]{.em-ptype}
 
 Function of points of shape `(n, p)` returning the target
-log-posterior, up to a constant, such as the `Posterior` of the exact model;
-`-inf` or NaN (where the model fails) gives a weight of 0.
+log-posterior, normalised as that of the chain (such as the `Posterior` of
+the exact model); `-inf` or NaN (where the model fails) gives a weight of 0.
 :::
 
 ::: {.em-param}
@@ -52,7 +45,7 @@ them by default.
 ::: {.em-param}
 [`label`]{.em-pname} [`str`]{.em-ptype} [`= ''`]{.em-pdefault}
 
-Name of the reweighted chain, for figures.
+Name of the reweighted samples, for figures.
 :::
 
 :::
@@ -62,15 +55,27 @@ Name of the reweighted chain, for figures.
 [Returns]{.em-params-title}
 
 ::: {.em-param}
-[`Chain`]{.em-ptype}
+[`WeightedSamples`]{.em-ptype}
 
-The samples, with the target log-posterior and the weights; `info` has the
+The samples, with the target log-posterior and the weights. `info` has the
 :::
 
 ::: {.em-param}
-[`Chain`]{.em-ptype}
+[`WeightedSamples`]{.em-ptype}
 
-effective sample size and the largest weight.
+effective sample size, the largest weight, the log of the ratio of the evidences
+:::
+
+::: {.em-param}
+[`WeightedSamples`]{.em-ptype}
+
+$Z_p/Z_q$, and the log-evidence of the target, that of the chain (MCEvidence, on
+:::
+
+::: {.em-param}
+[`WeightedSamples`]{.em-ptype}
+
+its independent samples) plus that ratio.
 :::
 
 :::
@@ -79,6 +84,6 @@ effective sample size and the largest weight.
 ::: {.callout-tip title="Example"}
 ```python
 exact = emumoped.importance_sample(emulated, exact_posterior.log_prob, samples=5000)
-exact.effective_sample_size(), exact.mean(), exact.std()
+exact.effective_sample_size(), exact.mean(), exact.log_evidence()
 ```
 :::

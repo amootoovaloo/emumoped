@@ -13,6 +13,7 @@ uv run python -m examples.jla.emulate     # best fit, MOPED, the emulator    (ab
 uv run python -m examples.jla.sample      # the three chains                 (about 75 min)
 uv run python -m examples.jla.evidence    # their evidence                   (seconds)
 uv run python -m examples.jla.plot        # the triangle plot                (seconds)
+uv run python -m examples.jla.docs_data   # the copy for the documentation   (seconds)
 ```
 
 `sample` runs three chains with the same compressed likelihood: the exact model, the mean of the emulator, and the emulator with its uncertainty marginalised. Almost all of its time goes to the exact model. Each chain is saved as it runs, so a run that stops resumes where it was.

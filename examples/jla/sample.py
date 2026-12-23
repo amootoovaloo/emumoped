@@ -5,7 +5,7 @@
 
 The compressed likelihood is the same in the three; only the model of the six MOPED
 coefficients changes. The light-curve terms are compressed exactly in all of them.
-Writes the chains to examples/jla/runs/: simulator.npz, emulator_mean.npz, emulator_marginal.npz.
+Writes the chains to examples/jla/runs/: exact.npz, emulator_mean.npz and emulator_marginal.npz.
 """
 
 import logging
@@ -14,8 +14,9 @@ from dataclasses import replace
 
 import numpy as np
 
-from emumoped import Chain, Compression, Emulator, Posterior, Prior, sample
-from emumoped.logs import console, enable_logging, table
+from emumoped import Compression, Emulator, Posterior, Prior, sample
+from emumoped.logs import enable_logging
+from examples.common import print_comparison
 from examples.config import config
 from examples.jla.model import JLAModel
 
@@ -39,7 +40,7 @@ def posteriors(model: JLAModel, compression: Compression, emulator: Emulator, pr
         return mean + theta[:, k:] @ cheap.T, var
 
     return {
-        "simulator": Posterior(prior, compression.data, exact, "exact model"),
+        "exact": Posterior(prior, compression.data, exact, "exact model"),
         "emulator_mean": Posterior(prior, compression.data, emulated_mean, "emulator, mean"),
         "emulator_marginal": Posterior(prior, compression.data, emulated_marginal, "emulator, marginalised"),
     }
@@ -57,33 +58,13 @@ def main() -> int:
         start = f["best_fit"]
     chains = {}
     for name, posterior in posteriors(model, compression, emulator, prior).items():
-        settings = replace(s.sampler, steps=s.simulator_steps) if name == "simulator" else s.sampler
+        settings = replace(s.sampler, steps=s.exact_steps) if name == "exact" else s.sampler
         chain = sample(posterior, start=start, settings=settings, checkpoint=runs / f"{name}.checkpoint.npz")
         chain.save(runs / f"{name}.npz")
         chains[name] = chain
 
-    exact = chains["simulator"]
-    rows = []
-    for i, p in enumerate(s.names):
-        row = [p, f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
-        for name in ("emulator_mean", "emulator_marginal"):
-            c = chains[name]
-            shift = (c.mean()[i] - exact.mean()[i]) / exact.std()[i]
-            row.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f}  ({shift:+.2f}σ)")
-        rows.append(row)
-    console.print(table("Mean ± standard deviation (shift from the exact model)",
-                        ["parameter", "exact model", "emulator, mean", "emulator, marginalised"], rows))  # fmt: skip
-    per_sample = {n: c.info["seconds"] / (c.info["settings"]["steps"] * (c.info["settings"]["walkers"] or 24))
-                  for n, c in chains.items()}  # fmt: skip
-    console.print(table("Time per evaluation of the posterior", ["chain", "ms"],
-                        [[n, f"{1e3 * t:.3f}"] for n, t in per_sample.items()]))  # fmt: skip
+    print_comparison(chains)
     return 0
-
-
-def read_chains() -> dict[str, Chain]:
-    """The three chains written by `main`."""
-    names = ("simulator", "emulator_mean", "emulator_marginal")
-    return {n: Chain.read(config.paths.jla_runs / f"{n}.npz") for n in names}
 
 
 if __name__ == "__main__":

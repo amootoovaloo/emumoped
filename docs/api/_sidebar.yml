@@ -31,10 +31,20 @@ website:
               href: api/sample.qmd
             - text: Chain
               href: api/Chain.qmd
+        - section: Checks
+          contents:
             - text: gelman_rubin
               href: api/gelman_rubin.qmd
+            - text: autocorrelation_time
+              href: api/autocorrelation_time.qmd
             - text: importance_sample
               href: api/importance_sample.qmd
+            - text: WeightedSamples
+              href: api/WeightedSamples.qmd
+            - text: effective_sample_size
+              href: api/effective_sample_size.qmd
+            - text: read_samples
+              href: api/read_samples.qmd
         - section: Evidence
           contents:
             - text: log_evidence

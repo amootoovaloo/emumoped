@@ -83,7 +83,7 @@ class JLA:
             ``means`` by the error on the test points.
         means: The mean functions to try.
         sampler: Settings of emcee for the emulator.
-        simulator_steps: Steps of emcee with the exact model, which is much slower.
+        exact_steps: Steps of emcee with the exact model, which is much slower.
         step: Step of the finite differences of MOPED, for each parameter.
         best_fit_evaluations: Largest number of evaluations of the search for the best fit.
         best_fit_tolerance: Tolerance of that search, on the parameters and on the log-posterior.
@@ -109,7 +109,7 @@ class JLA:
     means: tuple[str, ...] = ("constant", "linear", "quadratic")
     # the autocorrelation time is about 110 steps: 32000 steps with 10% burn-in give R-hat below 1.01
     sampler: SamplerSettings = SamplerSettings(steps=32000, walkers=24, burn_in=0.1, save_every=1000)
-    simulator_steps: int = 32000
+    exact_steps: int = 32000
     step: float = 1e-5
     best_fit_evaluations: int = 4000
     best_fit_tolerance: float = 1e-8

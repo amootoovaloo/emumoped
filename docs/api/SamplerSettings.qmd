@@ -15,6 +15,7 @@ SamplerSettings(
     seed: int = 0,
     progress_lines: int = 10,
     save_every: int = 0,
+    moves: str = 'stretch',
 )
 ```
 
@@ -71,6 +72,15 @@ left) during a run; 0 for none.
 
 Number of steps between checkpoints, when `sample` is given a
 checkpoint file; 0 for none. A run that stops can then be resumed.
+
+
+### <span class="em-kind em-attr">attr</span> moves {#moves}
+
+[`str`]{.em-ptype}
+
+The moves of emcee: `"stretch"`, its default (Goodman and Weare 2010), or
+`"de"`, differential evolution (80%) with its snooker update (20%; ter Braak
+and Vrugt 2008), which mixes several times faster along curved degeneracies.
 
 
 ### <span class="em-kind em-meth">meth</span> to_dict {#to_dict}

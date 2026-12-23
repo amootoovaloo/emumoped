@@ -9,36 +9,43 @@ toc-title: "On this page"
 ```python
 Chain(
     names: list[str],
-    samples: np.ndarray,
-    log_prob: np.ndarray,
+    walkers: np.ndarray,
+    walker_log_prob: np.ndarray,
     label: str = '',
     info: dict = dict(),
-    weights: np.ndarray | None = None,
 )
 ```
 
-Samples of a posterior, with their log-posterior, and their weights if they have some.
+Samples of a posterior from MCMC, walker by walker, with their log-posterior.
+
+
+::: {.callout-tip title="Example"}
+```python
+chain = emumoped.sample(posterior, start=best_fit)
+chain.mean(), chain.std(), chain.gelman_rubin(), chain.log_evidence()
+```
+:::
 
 
 ### <span class="em-kind em-attr">attr</span> names {#names}
 
 [`list[str]`]{.em-ptype}
 
-Names of the parameters, one per column of `samples`.
+Names of the parameters.
 
 
-### <span class="em-kind em-attr">attr</span> samples {#samples}
-
-[`np.ndarray`]{.em-ptype}
-
-The samples, of shape `(n, p)`.
-
-
-### <span class="em-kind em-attr">attr</span> log_prob {#log_prob}
+### <span class="em-kind em-attr">attr</span> walkers {#walkers}
 
 [`np.ndarray`]{.em-ptype}
 
-The log-posterior of each sample, up to a constant, of shape `(n,)`.
+The samples of each walker at each step, of shape `(steps, walkers, p)`.
+
+
+### <span class="em-kind em-attr">attr</span> walker_log_prob {#walker_log_prob}
+
+[`np.ndarray`]{.em-ptype}
+
+The log-posterior of each, of shape `(steps, walkers)`.
 
 
 ### <span class="em-kind em-attr">attr</span> label {#label}
@@ -55,12 +62,19 @@ Name of the chain, for figures.
 How the chain was made: the sampler, its settings and the time taken.
 
 
-### <span class="em-kind em-attr">attr</span> weights {#weights}
+### <span class="em-kind em-prop">prop</span> samples {#samples}
 
-[`np.ndarray | None`]{.em-ptype}
+All the samples, of shape `(steps * walkers, p)`, step by step.
 
-The weight of each sample, summing to 1, as from `importance_sample`;
-`None` for equal weights, as from MCMC.
+
+### <span class="em-kind em-prop">prop</span> log_prob {#log_prob}
+
+The log-posterior of `samples`, of shape `(steps * walkers,)`.
+
+
+### <span class="em-kind em-prop">prop</span> weights {#weights}
+
+`None`: the samples of MCMC have equal weights.
 
 
 ### <span class="em-kind em-meth">meth</span> mean {#mean}
@@ -69,7 +83,7 @@ The weight of each sample, summing to 1, as from `importance_sample`;
 mean() -> np.ndarray
 ```
 
-Mean of each parameter (weighted, if the samples have weights).
+Mean of each parameter.
 
 
 ### <span class="em-kind em-meth">meth</span> std {#std}
@@ -78,16 +92,7 @@ Mean of each parameter (weighted, if the samples have weights).
 std() -> np.ndarray
 ```
 
-Standard deviation of each parameter (weighted, if the samples have weights).
-
-
-### <span class="em-kind em-meth">meth</span> effective_sample_size {#effective_sample_size}
-
-```python
-effective_sample_size() -> float
-```
-
-$(\sum_i w_i)^2 / \sum_i w_i^2$: the number of samples of equal weight that are worth as much.
+Standard deviation of each parameter.
 
 
 ### <span class="em-kind em-meth">meth</span> gelman_rubin {#gelman_rubin}
@@ -98,8 +103,64 @@ gelman_rubin() -> dict[str, float]
 
 The split $\hat{R}$ of each parameter, with the walkers as the chains (see `gelman_rubin`).
 
-The samples of a chain made by `sample` are in the order of the steps, all the
-walkers of a step together, so the walkers are recovered from their number.
+
+### <span class="em-kind em-meth">meth</span> autocorrelation_time {#autocorrelation_time}
+
+```python
+autocorrelation_time() -> dict[str, float]
+```
+
+The integrated autocorrelation time of each parameter, in steps (see `autocorrelation_time`).
+
+
+### <span class="em-kind em-meth">meth</span> thin {#thin}
+
+```python
+thin(every: int) -> Chain
+```
+
+The samples of each walker every `every` steps.
+
+
+### <span class="em-kind em-meth">meth</span> independent {#independent}
+
+```python
+independent(factor: float = 2.0) -> Chain
+```
+
+The samples of each walker every `factor` autocorrelation times: nearly independent.
+
+Estimators from the distances between samples, such as MCEvidence, need them:
+samples of one walker a few steps apart lie close to each other, which raises the
+estimated density (and the evidence, by about 0.5 for a two-dimensional Gaussian
+with samples one step apart).
+
+
+### <span class="em-kind em-meth">meth</span> log_evidence {#log_evidence}
+
+```python
+log_evidence(k: int = 1, split: bool = True) -> float
+```
+
+The log-evidence, with MCEvidence on the `independent` samples (see `log_evidence`).
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`k`]{.em-pname} [`int`]{.em-ptype} [`= 1`]{.em-pdefault}
+
+Which neighbour the density is estimated from.
+:::
+
+::: {.em-param}
+[`split`]{.em-pname} [`bool`]{.em-ptype} [`= True`]{.em-pdefault}
+
+Look for the neighbours of half of the samples in the other half.
+:::
+
+:::
 
 
 ### <span class="em-kind em-meth">meth</span> save {#save}

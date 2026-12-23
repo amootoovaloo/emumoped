@@ -117,15 +117,19 @@ print(f"effective sample size: {check.effective_sample_size():.0f} of {len(check
 print(f"mean: {np.round(check.mean(), 4)}")
 ```
 
-**4. The evidence**, from each chain (MCEvidence), with the constant of the likelihood, on
-samples far enough apart to be independent:
+**4. The evidence**, from each chain (MCEvidence, on samples of each walker two
+autocorrelation times apart, so that they are nearly independent):
 
 ```{python}
-constant = 1.5 * np.log(2 * np.pi)  # p/2 ln 2 pi, for p = 3 compressed numbers
 for name, c in chains.items():
-    independent = c.independent()  # samples two autocorrelation times apart
-    z = emumoped.log_evidence(independent.samples, independent.log_prob - constant)
-    print(f"{name}: ln Z = {z.value:.3f}")
+    print(f"{name}: ln Z = {c.log_evidence():.3f}")
+```
+
+The weighted samples of the importance sampling carry the evidence of the exact model too,
+from that of the emulator's chain and the weights:
+
+```{python}
+print(f"exact model, from the weights: ln Z = {check.log_evidence():.3f}")
 ```
 
 The emulator agrees with the exact model. [How it works](how-it-works.qmd) explains each
