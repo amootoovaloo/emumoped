@@ -113,17 +113,23 @@ def alignment_amplitude(amplitude: float, cosmology: Cosmology, redshifts: np.nd
     return -amplitude * c1 * critical_density(cosmology.h) * cosmology.omega_m / cosmology.growth * tilt
 
 
-def angular_spectrum(i: int, j: int, efficiency, n_of_r, alignments, cosmology: Cosmology) -> np.ndarray:
-    r"""$C_{ij}(\ell)$ at the multipoles of ``cosmology.power``: shear and intrinsic alignments."""
+def angular_spectra(i: int, j: int, efficiency, n_of_r, alignments, cosmology: Cosmology) -> np.ndarray:
+    r"""The three terms of $C_{ij}(\ell)$, at the multipoles of ``cosmology.power``.
+
+    Returns:
+        Shear-shear, shear-alignment and alignment-alignment, one row each. With
+        ``alignments`` at $A_\mathrm{IA} = 1$, the spectrum at any $A_\mathrm{IA}$ is
+        ``gg + A_IA * gi + A_IA**2 * ii``.
+    """
     a = cosmology.lensing_amplitude
-    kernel = (
-        a**2 * efficiency[:, i] * efficiency[:, j]  # shear-shear
-        + a * alignments * (efficiency[:, i] * n_of_r[:, j] + efficiency[:, j] * n_of_r[:, i])  # shear-alignment
-        + alignments**2 * n_of_r[:, i] * n_of_r[:, j]  # alignment-alignment
-    )
+    kernels = np.array([
+        a**2 * efficiency[:, i] * efficiency[:, j],
+        a * alignments * (efficiency[:, i] * n_of_r[:, j] + efficiency[:, j] * n_of_r[:, i]),
+        alignments**2 * n_of_r[:, i] * n_of_r[:, j],
+    ])  # fmt: skip
     r = cosmology.distance
     inverse_r2 = np.divide(1.0, r**2, out=np.zeros_like(r), where=r > 0)
-    return integrate_along_r(kernel * inverse_r2 * cosmology.power, r)
+    return integrate_along_r(kernels[:, None, :] * inverse_r2 * cosmology.power[None], r)
 
 
 def read_table(path: Path) -> dict[str, np.ndarray]:
@@ -322,26 +328,39 @@ class KiDSModel:
             cosmo.struct_cleanup()
             cosmo.empty()
 
-    def band_powers_ee(self, physics: np.ndarray) -> np.ndarray:
-        r"""The EE band powers used (24), from CLASS: the expensive part.
+    def band_power_terms(self, physics: np.ndarray) -> np.ndarray:
+        r"""The three terms of the EE band powers used, at $A_\mathrm{IA} = 1$: the expensive part.
+
+        The intrinsic alignments scale exactly as $A_\mathrm{IA}$ and $A_\mathrm{IA}^2$, so the
+        band powers at any $A_\mathrm{IA}$ are ``gg + A_IA * gi + A_IA**2 * ii``.
 
         Args:
             physics: $\omega_\mathrm{cdm}$, $\omega_b$, $\ln(10^{10}A_s)$, $n_s$, $h$,
-                $A_\mathrm{bary}$, $\sum m_\nu$ (eV) and $A_\mathrm{IA}$.
+                $A_\mathrm{bary}$ and $\sum m_\nu$ (eV).
+
+        Returns:
+            Shear-shear (positive), shear-alignment (negative) and alignment-alignment
+            (positive), of shape (3, 24).
         """
         cosmology = self.cosmology(physics)
         n_of_r = self.n_of_z * cosmology.dz_dr[:, None]
         efficiency = lensing_efficiency(n_of_r, cosmology.distance, self.redshifts)
-        alignments = alignment_amplitude(float(physics[7]), cosmology, self.redshifts, self.theory)
-        band_powers = []
+        alignments = alignment_amplitude(1.0, cosmology, self.redshifts, self.theory)
+        terms = []
         for pair, (i, j) in enumerate(bin_pairs(len(self.theory.redshift_bins))):
-            spectrum = angular_spectrum(i, j, efficiency, n_of_r, alignments, cosmology)
-            d_ell = ell_factor(self.all_multipoles) * interpolate.splev(
-                self.all_multipoles, interpolate.splrep(self.multipoles, spectrum)
+            spectra = angular_spectra(i, j, efficiency, n_of_r, alignments, cosmology)
+            d_ell = ell_factor(self.all_multipoles) * np.array(
+                [interpolate.splev(self.all_multipoles, interpolate.splrep(self.multipoles, c)) for c in spectra]
             )
-            band_powers.append(self.windows_ee[pair] @ d_ell)
-        ee = np.ravel(band_powers)
-        return ee[self.used[: len(ee)]]
+            terms.append(d_ell @ self.windows_ee[pair].T)  # (3, bands)
+        terms = np.concatenate(terms, axis=1)
+        return terms[:, self.used[: terms.shape[1]]]
+
+    def band_powers_ee(self, physics: np.ndarray) -> np.ndarray:
+        r"""The EE band powers used (24), for the first eight parameters (with $A_\mathrm{IA}$)."""
+        gg, gi, ii = self.band_power_terms(physics)
+        alignment = float(physics[7])
+        return gg + alignment * gi + alignment**2 * ii
 
     def sigma8_omega_m(self, physics: np.ndarray) -> np.ndarray:
         r"""$\sigma_8$ and $\Omega_m$ from CLASS, for the first seven parameters (to get $S_8$)."""

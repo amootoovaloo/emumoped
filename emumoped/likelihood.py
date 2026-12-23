@@ -10,7 +10,15 @@ $$
 $$
 
 which becomes the usual $-\tfrac{1}{2}\sum_\alpha (y_\alpha - \mu_\alpha)^2$ with the mean alone
-($\sigma_\alpha = 0$), or with the exact model.
+($\sigma_\alpha = 0$), or with the exact model. When the emulator predicts something that is
+compressed afterwards (such as band powers), the uncertainty of the compressed numbers is a
+full covariance $\boldsymbol{\Sigma}$, and
+
+$$
+\ln L = -\frac{1}{2}\left[\mathbf{r}^\top(\mathbf{I} + \boldsymbol{\Sigma})^{-1}\mathbf{r}
++ \ln|\mathbf{I} + \boldsymbol{\Sigma}|\right] + \text{const},
+\qquad \mathbf{r} = \mathbf{y} - \boldsymbol{\mu}.
+$$
 """
 
 from collections.abc import Callable
@@ -30,17 +38,22 @@ def log_likelihood(data, mean, variance=None):
     Args:
         data: The compressed data, of shape ``(p,)``.
         mean: The model of them, of shape ``(p,)`` or ``(n, p)``.
-        variance: The variance of the model (of an emulator), of the same shape, or
-            ``None`` for an exact model or the mean of an emulator alone.
+        variance: The variance of the model (of an emulator), of the same shape as
+            ``mean``; or its covariance, of shape ``(p, p)`` or ``(n, p, p)``; or ``None``
+            for an exact model or the mean of an emulator alone.
 
     Returns:
         A scalar, or an array of shape ``(n,)``.
     """
     xp = jnp if any(isinstance(a, jax.Array) for a in (data, mean, variance)) else np  # NumPy stays in double
-    r2 = (data - mean) ** 2
+    residual = data - mean
     if variance is None:
-        return -0.5 * xp.sum(r2, axis=-1)
-    return -0.5 * xp.sum(r2 / (1.0 + variance) + xp.log1p(variance), axis=-1)
+        return -0.5 * xp.sum(residual**2, axis=-1)
+    if variance.ndim == xp.ndim(mean):  # one variance per compressed number
+        return -0.5 * xp.sum(residual**2 / (1.0 + variance) + xp.log1p(variance), axis=-1)
+    total = variance + xp.eye(variance.shape[-1])  # a covariance: I + Sigma
+    solved = xp.linalg.solve(total, residual[..., None])[..., 0]
+    return -0.5 * (xp.sum(residual * solved, axis=-1) + xp.linalg.slogdet(total)[1])
 
 
 @dataclass

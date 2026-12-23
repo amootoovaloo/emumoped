@@ -169,17 +169,21 @@ class KiDSTheory:
 class KiDS:
     r"""The KiDS-450 band powers, as in Mootoovaloo et al. (2020).
 
-    Eight parameters set the EE band powers through CLASS, the expensive part that is
-    emulated; the three noise amplitudes enter linearly and are compressed exactly. The
-    priors are those of the paper.
+    Seven parameters set the EE band powers through CLASS: the expensive part, emulated.
+    The intrinsic alignments scale exactly as $A_\mathrm{IA}$ and $A_\mathrm{IA}^2$, so the
+    emulator gives the three terms of the band powers (shear-shear, shear-alignment and
+    alignment-alignment, in log, as each has one sign), and $A_\mathrm{IA}$ and the three noise
+    amplitudes are applied exactly. The priors are those of the paper.
 
     Attributes:
         names: The parameters, in order.
         prior: The prior of each parameter.
-        emulated: How many of the first parameters the emulator takes.
+        emulated: How many of the first parameters the emulator takes (the next one is $A_\mathrm{IA}$).
         start: Where the search for the best fit starts, the fiducial point of MOPED.
-        training_points: Number of runs of CLASS to train on.
-        test_points: Number of other runs to check the emulator on.
+        training_points: Number of runs of CLASS to train on, over the emulated parameters.
+        test_points: Number of other runs to check the emulator on, over these and $A_\mathrm{IA}$.
+        near_fraction: The fraction of the test points closest to the data, where the error
+            of the emulator is judged.
         gp: How each Gaussian Process is trained; the mean function is chosen among
             ``means`` by the error on the test points.
         means: The mean functions to try.
@@ -210,12 +214,13 @@ class KiDS:
             "A_n3": ("uniform", -0.10, 0.10),
         }
     )
-    emulated: int = 8
+    emulated: int = 7
     start: tuple[float, ...] = (0.12, 0.0223, 3.0, 0.965, 0.70, 1.0, 0.10, 1.0, 0.0, 0.0, 0.0)
     training_points: int = 1000
     test_points: int = 200
-    gp: GPSettings = GPSettings(restarts=3)
-    means: tuple[str, ...] = ("constant", "linear", "quadratic")
+    near_fraction: float = 0.2
+    gp: GPSettings = GPSettings(restarts=2, transform="log")
+    means: tuple[str, ...] = ("linear", "quadratic")
     sampler: SamplerSettings = SamplerSettings(steps=10000, walkers=44)
     simulator_steps: int = 3000
     processes: int = 20

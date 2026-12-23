@@ -1,13 +1,16 @@
-"""Compress KiDS-450 with MOPED, run CLASS on a Latin hypercube, and train the emulator.
+r"""Compress KiDS-450 with MOPED, run CLASS on a Latin hypercube, and train the emulator.
 
     uv run --extra kids python -m examples.kids450.emulate
 
 1. The best fit of the 11 parameters, with the full likelihood of the 48 band powers.
 2. The MOPED vectors there: 11 numbers instead of 48 band powers.
-3. The compressed EE band powers, from CLASS, at ``training_points`` points of the eight
-   parameters that they depend on, and at ``test_points`` other points.
-4. One GP per MOPED coefficient, for each mean function of ``config.kids.means``; the one
-   with the smallest error on the test points, in units of the noise (1), is kept.
+3. The three terms of the EE band powers (shear-shear, shear-alignment and
+   alignment-alignment, at $A_\mathrm{IA} = 1$) from CLASS, at ``training_points`` points of
+   the seven parameters they depend on. Each has one sign, so the emulator models the log
+   of its 24 band powers (72 GPs); $A_\mathrm{IA}$ then enters exactly.
+4. The error of the emulator on ``test_points`` other points of the eight parameters, on
+   the compressed coefficients, in units of their noise (1), among the test points closest
+   to the data; the mean function of ``config.kids.means`` with the smallest error is kept.
 
 CLASS runs in ``config.kids.processes`` processes. Writes to examples/kids450/runs/:
 best_fit.npz, compression.npz, training.npz and emulator.npz.
@@ -35,12 +38,32 @@ def build_model() -> KiDSModel:
     return KiDSModel.read(config.paths.kids_data, config.kids.theory)
 
 
-def build_ee():
-    """The expensive EE band powers, for the processes."""
-    return build_model().band_powers_ee
+def build_terms():
+    """The three terms of the EE band powers, flattened, for the processes."""
+    model = build_model()
+    return lambda physics: model.band_power_terms(physics).ravel()
 
 
-def best_fit(model: KiDSModel, prior: Prior, parallel: ParallelModel) -> np.ndarray:
+def positive_terms(terms: np.ndarray) -> np.ndarray:
+    """The terms (n, 3, 24) as 72 positive outputs: shear-shear, minus shear-alignment, alignment-alignment."""
+    return np.concatenate([terms[:, 0], -terms[:, 1], terms[:, 2]], axis=1)
+
+
+def emulated_band_powers(emulator: Emulator, theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    r"""The EE band powers and their variance, from the emulator, at points of the first eight parameters.
+
+    The three terms are combined as $GG - A_\mathrm{IA}|GI| + A_\mathrm{IA}^2 II$; their GPs are
+    independent, so the variances add with the weights $1$, $A_\mathrm{IA}^2$ and $A_\mathrm{IA}^4$.
+    """
+    k = config.kids.emulated
+    mean, var = emulator.predict(theta[:, :k])
+    n = mean.shape[1] // 3
+    weights = np.stack([np.ones(len(theta)), -theta[:, k], theta[:, k] ** 2], axis=1)  # (n, 3)
+    mean, var = mean.reshape(-1, 3, n), var.reshape(-1, 3, n)
+    return np.einsum("nt,ntb->nb", weights, mean), np.einsum("nt,ntb->nb", weights**2, var)
+
+
+def best_fit(model: KiDSModel, parallel: ParallelModel) -> np.ndarray:
     """The maximum of the posterior of the 48 band powers, with central differences in parallel."""
     s = config.kids
     low = np.array([v[1] for v in s.prior.values()])
@@ -51,17 +74,24 @@ def best_fit(model: KiDSModel, prior: Prior, parallel: ParallelModel) -> np.ndar
     def cost_and_grad(u):  # in units of the prior box
         theta = low + width * u
         points = np.vstack([theta, theta + h * width * np.eye(len(u)), theta - h * width * np.eye(len(u))])
-        r = model.data - parallel(points)
-        chi2 = np.einsum("ni,ij,nj->n", r, c_inv, r)
+        residual = model.data - parallel(points)
+        chi2 = np.einsum("ni,ij,nj->n", residual, c_inv, residual)
         n = len(u)
         return 0.5 * chi2[0], (0.5 * chi2[1 : n + 1] - 0.5 * chi2[n + 1 :]) / (2 * h)
 
     u0 = (np.array(s.start) - low) / width
     result = minimize(cost_and_grad, u0, jac=True, method="L-BFGS-B", bounds=[(1e-3, 1 - 1e-3)] * len(u0))
-    theta = low + width * result.x
     log.info("best fit: chi2 = %.2f for %d band powers, after %d iterations", 2 * result.fun, len(model.data),
              result.nit)  # fmt: skip
-    return theta
+    return low + width * result.x
+
+
+def without_failures(x: np.ndarray, y: np.ndarray, label: str) -> tuple[np.ndarray, np.ndarray]:
+    """The points where CLASS did not fail."""
+    failed = np.isnan(y).any(axis=1)
+    if failed.any():
+        log.warning("CLASS failed at %d %s points, which are left out", failed.sum(), label)
+    return x[~failed], y[~failed]
 
 
 def main() -> int:
@@ -72,52 +102,58 @@ def main() -> int:
     model, prior = build_model(), Prior(s.prior)
     full = ParallelModel("examples.kids450.emulate", "build_model", s.processes)
     try:
-        fiducial = best_fit(model, prior, full)
+        fiducial = best_fit(model, full)
     finally:
         full.close()
     np.savez(runs / "best_fit.npz", best_fit=fiducial, names=np.array(s.names))
-
-    widths = prior.scale()
-    compression = Compression.build(model, model.data, model.covariance, fiducial, list(s.names), s.step * widths)
+    compression = Compression.build(model, model.data, model.covariance, fiducial, list(s.names),
+                                    s.step * prior.scale())  # fmt: skip
     compression.info = {"data": "KiDS-450 band powers (Köhlinger et al. 2017), 24 EE and 24 BB",
                         "fiducial": "best fit of the 48 band powers"}  # fmt: skip
     compression.save(runs / "compression.npz")
 
-    bounds = [(v[1], v[2]) for v in list(s.prior.values())[: s.emulated]]
-    x_train = latin_hypercube(s.training_points, bounds, seed=0)
-    x_test = latin_hypercube(s.test_points, bounds, seed=1)
-    ee = ParallelModel("examples.kids450.emulate", "build_ee", s.processes)
+    bounds = [(v[1], v[2]) for v in s.prior.values()]
+    x_train = latin_hypercube(s.training_points, bounds[: s.emulated], seed=0)
+    x_test = latin_hypercube(s.test_points, bounds[: s.emulated + 1], seed=1)  # with A_IA
+    terms = ParallelModel("examples.kids450.emulate", "build_terms", s.processes)
     start = time.perf_counter()
     try:
-        b_ee = compression.vectors[:, : model.n_ee]
-        y_train, y_test = ee(x_train) @ b_ee.T, ee(x_test) @ b_ee.T
+        y_train, y_test = terms(x_train), terms(x_test[:, : s.emulated])
     finally:
-        ee.close()
-    seconds = time.perf_counter() - start
-    for label, x, y in (("training", x_train, y_train), ("test", x_test, y_test)):
-        failed = np.isnan(y).any(axis=1)
-        if failed.any():
-            log.warning("CLASS failed at %d %s points, which are left out", failed.sum(), label)
-    keep_train, keep_test = ~np.isnan(y_train).any(axis=1), ~np.isnan(y_test).any(axis=1)
-    x_train, y_train, x_test, y_test = x_train[keep_train], y_train[keep_train], x_test[keep_test], y_test[keep_test]
-    log.info("ran CLASS %d times in %.0f s on %d processes", len(x_train) + len(x_test), seconds, s.processes)
-    np.savez_compressed(runs / "training.npz", x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test,
-                        model_seconds=seconds)  # fmt: skip
+        terms.close()
+    log.info("ran CLASS %d times in %.0f s on %d processes", len(x_train) + len(x_test), time.perf_counter() - start,
+             s.processes)  # fmt: skip
+    x_train, y_train = without_failures(x_train, y_train, "training")
+    x_test, y_test = without_failures(x_test, y_test, "test")
+    n = model.n_ee
+    y_train, y_test = positive_terms(y_train.reshape(-1, 3, n)), y_test.reshape(-1, 3, n)
+    np.savez_compressed(runs / "training.npz", x_train=x_train, y_train=y_train, x_test=x_test, terms_test=y_test)
+
+    # the exact compressed coefficients of the test points, and the ones closest to the data
+    alignment = x_test[:, s.emulated, None]
+    exact_ee = y_test[:, 0] + alignment * y_test[:, 1] + alignment**2 * y_test[:, 2]
+    b_ee = compression.vectors[:, :n]
+    exact = exact_ee @ b_ee.T
+    near = np.argsort(np.sum((exact - compression.data) ** 2, axis=1))[: int(s.near_fraction * len(exact))]
 
     rows, best = [], None
     for mean in s.means:
         emulator = Emulator.fit(x_train, y_train, list(s.names[: s.emulated]), replace(s.gp, mean=mean))
-        error = np.abs(emulator.predict(x_test)[0] - y_test)  # in units of the noise of y
-        rows.append([mean, *[f"{e:.3f}" for e in error.max(axis=0)], f"{np.sqrt(np.mean(error**2)):.4f}"])
-        if best is None or error.max() < best[1]:
-            best = (emulator, error.max(), mean)
-    console.print(table("Largest error on the test points, per MOPED coefficient (noise = 1)",
-                        ["mean", *[f"y{i}" for i in range(len(s.names))], "rms"], rows))  # fmt: skip
+        band_powers, _ = emulated_band_powers(emulator, x_test)
+        relative = np.abs(band_powers / exact_ee - 1)
+        error = np.abs(band_powers @ b_ee.T - exact)  # in units of the noise of the coefficients
+        rows.append([mean, f"{100 * np.median(error[near]):.2f}%", f"{100 * error[near].max():.1f}%",
+                     f"{100 * error.max():.0f}%", f"{100 * np.median(relative):.3f}%"])  # fmt: skip
+        if best is None or error[near].max() < best[1]:
+            best = (emulator, error[near].max(), mean)
+    console.print(table("Error of the emulator on the test points, as a percentage of the noise of the coefficients",
+                        ["mean", "near the data: median", "near: largest", "everywhere: largest",
+                         "band powers: median relative"], rows))  # fmt: skip
     emulator, worst, mean = best
-    emulator.info.update({"mean": mean, "largest_test_error": float(worst), "training_points": len(x_train),
-                          "test_points": len(x_test)})  # fmt: skip
+    emulator.info.update({"mean": mean, "largest_error_near_data": float(worst), "training_points": len(x_train),
+                          "test_points": len(x_test), "outputs": "gg, -gi, ii of the 24 EE band powers"})  # fmt: skip
     emulator.save(runs / "emulator.npz")
-    log.info("kept the %s mean: largest error %.4f; saved %s", mean, worst, runs / "emulator.npz")
+    log.info("kept the %s mean: largest error near the data %.1f%% of the noise", mean, 100 * worst)
     return 0
 
 
