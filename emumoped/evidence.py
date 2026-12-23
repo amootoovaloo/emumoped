@@ -63,6 +63,9 @@ def log_evidence(
 ) -> Evidence:
     r"""The evidence from samples of a posterior and their unnormalised log-posterior.
 
+    Identical samples, such as the repeated points of the rejected moves of MCMC, are
+    merged into one sample with their total weight.
+
     Args:
         samples: Samples of the posterior, of shape ``(n, d)``, after burn-in and thinning.
         log_target: $\ln[L(\boldsymbol{\theta})\pi(\boldsymbol{\theta})]$ at each sample, with the
@@ -85,6 +88,10 @@ def log_evidence(
     x = np.atleast_2d(np.asarray(samples, dtype=float))
     logf = np.asarray(log_target, dtype=float)
     w = np.ones(len(x)) if weights is None else np.asarray(weights, dtype=float)
+    # identical samples (a rejected move of MCMC repeats the point) are one sample with their total weight;
+    # otherwise their distance is zero, and so is the volume around them
+    x, first, inverse = np.unique(x, axis=0, return_index=True, return_inverse=True)
+    w, logf = np.bincount(inverse.ravel(), weights=w), logf[first]
     n, d = x.shape
     cov = np.atleast_2d(np.cov(x.T, aweights=w))
     eigval, eigvec = np.linalg.eigh(cov)

@@ -31,3 +31,12 @@ def test_equal_weights_of_any_size_change_nothing():
     plain = log_evidence(samples, log_target)
     weighted = log_evidence(samples, log_target, weights=np.full(len(samples), 7.0))
     assert np.allclose(plain.log_z, weighted.log_z)
+
+
+def test_repeated_samples_are_merged_into_weights():
+    samples, log_target, exact = gaussian_problem(n=8000, seed=3)
+    repeated = np.repeat(samples, 3, axis=0)  # as the rejected moves of MCMC
+    result = log_evidence(repeated, np.repeat(log_target, 3))
+    assert np.isfinite(result.log_z).all()
+    assert np.allclose(result.log_z, log_evidence(samples, log_target, weights=np.full(len(samples), 3.0)).log_z)
+    assert abs(result.value - exact) < 0.08
