@@ -31,7 +31,9 @@ summary = json.loads((data / "summary.json").read_text())
 chain_names = ("exact_importance", "emulator_mean", "emulator_marginal")
 chains = {n: emumoped.Chain.read(data / f"{n}.npz") for n in chain_names if (data / f"{n}.npz").exists()}
 s8 = {n: np.load(data / f"{n}_s8.npy")[:, 2] for n in chain_names if (data / f"{n}_s8.npy").exists()}
-done = len(chains) == len(chain_names)
+done = {"exact_importance", "emulator_mean"} <= set(chains)  # the marginalised chain is optional
+titles = {"exact_importance": "Exact model", "emulator_mean": "Emulator, mean", "emulator_marginal": "Emulator, marginalised"}
+shown_chains = [n for n in chain_names if n in chains]
 ```
 
 ## What is emulated
@@ -61,11 +63,10 @@ the posterior of all 48 of them, uncompressed, before any compression.
 
 ## The posterior
 
-Two chains of emcee, with the same compressed likelihood: the mean of the emulator, and the
-emulator with its uncertainty marginalised. A chain of CLASS at every step would need days to
-converge, so the exact model is checked by importance sampling instead: CLASS runs at
-`{python} f"{config.kids.importance_samples:,}"` samples of the marginalised chain, and each is
-weighted by the ratio of the exact posterior to the emulator's. The weighted samples are a
+A chain of emcee with the mean of the emulator, on the compressed data. A chain of CLASS at
+every step would need days to converge, so the exact model is checked by importance sampling
+instead: CLASS runs at `{python} f"{config.kids.importance_samples:,}"` samples of the
+emulator's chain, and each is weighted by the ratio of the exact posterior to the emulator's. The weighted samples are a
 sample of the exact posterior; if the emulator is right, the weights are nearly equal.
 
 ```{python}
@@ -78,10 +79,10 @@ else:
               "n_s": "$n_s$", "h": "$h$", "A_bary": "$A_\\mathrm{bary}$", "m_nu": "$\\sum m_\\nu$",
               "A_IA": "$A_\\mathrm{IA}$", "A_n1": "$A_{n,1}$", "A_n2": "$A_{n,2}$", "A_n3": "$A_{n,3}$"}
     exact = chains["exact_importance"]
-    rows = ["| | Exact model | Emulator, mean | Emulator, marginalised |", "|---|--:|--:|--:|"]
+    rows = ["| | " + " | ".join(titles[n] for n in shown_chains) + " |", "|---|" + "--:|" * len(shown_chains)]
     for i, n in enumerate(exact.names):
         cells = [f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
-        for name in chain_names[1:]:
+        for name in shown_chains[1:]:
             c = chains[name]
             shift = (c.mean()[i] - exact.mean()[i]) / exact.std()[i]
             cells.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f} ({shift:+.2f}σ)")
@@ -94,9 +95,9 @@ else:
 #| renderings: [light, dark]
 if done:
     shown = list(config.kids.triangle)
-    chains["exact_importance"].label, chains["emulator_marginal"].label = "exact model", "emulator"
+    chains["exact_importance"].label, chains["emulator_mean"].label = "exact model", "emulator"
     ranges = {n: r for n, r in emumoped.Prior(config.kids.prior).ranges().items() if n in shown}
-    light_and_dark(lambda: triangle(chains["exact_importance"], [chains["emulator_marginal"]], names=shown,
+    light_and_dark(lambda: triangle(chains["exact_importance"], [chains["emulator_mean"]], names=shown,
                                     width=6.5, ranges=ranges))
 ```
 
@@ -110,7 +111,7 @@ if not done:
 else:
     p = len(exact.names)
     rows = ["| | $S_8$ | Time per evaluation | $\\ln Z$ (MCEvidence) | Convergence |", "|---|--:|--:|--:|--:|"]
-    for name, label in zip(chain_names, ("Exact model", "Emulator, mean", "Emulator, marginalised")):
+    for name, label in ((n, titles[n]) for n in shown_chains):
         c = chains[name]
         if c.weights is None:
             s = c.info["settings"]
@@ -142,7 +143,7 @@ its samples are effective.
 ```bash
 uv run --extra kids python -m examples.kids450.emulate       # best fit, CLASS runs, emulator
 uv run --extra kids python -m examples.kids450.compress      # MOPED at the posterior median
-uv run --extra kids python -m examples.kids450.sample        # the two emulator chains
+uv run --extra kids python -m examples.kids450.sample        # the emulator chain
 uv run --extra kids python -m examples.kids450.importance    # the exact model, with CLASS
 uv run --extra kids python -m examples.kids450.evidence      # S8 and the evidence
 ```
