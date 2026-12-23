@@ -106,7 +106,7 @@ export function mount(canvas, still = null) {
   }
 
   const box = () => { // the drawing area, inside margins
-    const left = width * 0.08, right = width * 0.92, top = height * 0.12, bottom = height * 0.74;
+    const left = 0, right = width, top = height * 0.12, bottom = height * 0.74; // edge to edge
     return { left, right, top, bottom, x: (u) => left + u * (right - left), y: (v) => (top + bottom) / 2 - v * (bottom - top) * 0.58 };
   };
 
