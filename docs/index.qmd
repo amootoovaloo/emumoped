@@ -17,14 +17,9 @@ body-classes: em-home
   </nav>
 </section>
 
+<section class="em-showcase">
 <canvas id="em-cover" class="em-cover" role="img"
   aria-label="The method in three steps: noisy data are compressed into one number per parameter; a Gaussian Process learns the model from a few runs; the posterior of the emulator matches that of the exact model."></canvas>
-<script type="module">
-  const canvas = document.getElementById("em-cover");
-  import(new URL("assets/cover.js", document.baseURI)).then(({ mount }) => mount(canvas))
-    .catch((error) => { console.warn("The animation could not start.", error); canvas.remove(); });
-</script>
-
 <nav class="em-steps">
   <a class="compress" href="how-it-works.html#compression"><strong>Compress</strong>
     <span>MOPED compresses the data to one number per parameter, each with unit variance.</span></a>
@@ -35,4 +30,12 @@ body-classes: em-home
   <a class="evidence" href="how-it-works.html#evidence"><strong>Evidence</strong>
     <span>MCEvidence computes the Bayesian evidence directly from the posterior samples.</span></a>
 </nav>
+</section>
+<script type="module">
+  const canvas = document.getElementById("em-cover");
+  const steps = [...document.querySelectorAll(".em-showcase .em-steps a")];
+  canvas.addEventListener("em-beat", ({ detail }) => steps.forEach((a, i) => a.classList.toggle("active", i === detail)));
+  import(new URL("assets/cover.js", document.baseURI)).then(({ mount }) => mount(canvas))
+    .catch((error) => { console.warn("The animation could not start.", error); canvas.remove(); });
+</script>
 ```

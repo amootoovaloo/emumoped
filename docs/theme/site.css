@@ -166,6 +166,20 @@ body.quarto-dark .panel-tabset .nav-tabs .nav-link.active { color: #eceef6; bord
 .em-steps span { display: block; color: var(--em-muted); font-size: .95rem; line-height: 1.5;
   text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 
-/* the animation of the cover: the method in three beats */
-canvas.em-cover { display: block; width: 100%; aspect-ratio: 3.4 / 1; margin: 0 0 1rem; border-radius: 22px;
+/* the cover: the animation (16:10) beside the four steps, which light up with it */
+.em-showcase { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.4rem; align-items: stretch;
+  margin: 0 0 3rem; }
+canvas.em-cover { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 22px;
   box-shadow: 0 24px 60px rgba(7, 9, 11, .18); }
+.em-showcase .em-steps { grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); gap: .8rem; margin: 0; }
+.em-showcase .em-steps a { display: grid; grid-template-columns: 2.2rem 1fr; column-gap: .8rem; align-content: center;
+  padding: .8rem 1rem; opacity: .62; }
+.em-showcase .em-steps a::before { grid-row: span 2; margin: 0; align-self: center; }
+.em-showcase .em-steps strong { margin: 0; font-size: 1.1rem; }
+.em-showcase .em-steps span { font-size: .9rem; line-height: 1.4; }
+.em-showcase .em-steps a.active { opacity: 1; border-color: var(--step); box-shadow: 0 10px 30px var(--em-glow); }
+@media (max-width: 900px) {
+  .em-showcase { grid-template-columns: 1fr; }
+  .em-showcase .em-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+}
+@media (max-width: 520px) { .em-showcase .em-steps { grid-template-columns: 1fr; } }

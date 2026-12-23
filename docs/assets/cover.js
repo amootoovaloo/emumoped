@@ -1,4 +1,6 @@
-// The method in three beats, on a canvas: compress, emulate, sample. About 12 s a loop.
+// The method in three beats, on a canvas of 16:10: compress, emulate, sample. About 12 s a loop.
+// The canvas tells its page which step it shows, with an "em-beat" event (0 to 3: compress,
+// emulate, sample, evidence), so that the page can light the step up.
 // Everything is computed here: a Gaussian Process on the points drawn, and the contours of a
 // curved posterior. It pauses off-screen, and shows its last frame if motion is reduced.
 
@@ -79,7 +81,9 @@ const levels = [contour(2.45), contour(1.52)]; // 95% and 68% of a Gaussian in t
 const outer = levels[0].reduce(([x0, x1, y0, y1], [x, y]) =>
   [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)], [Infinity, -Infinity, Infinity, -Infinity]);
 const walkers = Array.from({ length: 90 }, () => {
-  const [u, v] = [gauss(), 0.45 * gauss()];
+  let u, v;
+  do { [u, v] = [gauss(), gauss()]; } while (u * u + v * v > 2.3 * 2.3); // inside the 95% contour
+  v *= 0.45;
   return { target: banana(u, v), start: [0.12 * gauss(), 0.12 * gauss()], jitter: rand() * 6.28, delay: 0.4 * rand() };
 });
 
@@ -88,7 +92,7 @@ export function mount(canvas, still = null) {
   // still: draw only the frame at that time, in seconds (also when motion is reduced)
   const context = canvas.getContext("2d");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let width = 0, height = 0, visible = true, start = performance.now(), paused = 0;
+  let width = 0, height = 0, visible = true, start = performance.now(), paused = 0, shown = -1;
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -98,18 +102,22 @@ export function mount(canvas, still = null) {
   }
 
   const box = () => { // the drawing area, inside margins
-    const left = width * 0.1, right = width * 0.9, top = height * 0.16, bottom = height * 0.74;
-    return { left, right, top, bottom, x: (u) => left + u * (right - left), y: (v) => (top + bottom) / 2 - v * (bottom - top) * 0.42 };
+    const left = width * 0.08, right = width * 0.92, top = height * 0.12, bottom = height * 0.74;
+    return { left, right, top, bottom, x: (u) => left + u * (right - left), y: (v) => (top + bottom) / 2 - v * (bottom - top) * 0.58 };
   };
 
-  function caption(text, alpha) {
+  function caption(parts, alpha) { // parts: text, or [text] for italic (a symbol), centred
     if (alpha <= 0) return;
+    const size = Math.max(13, Math.min(width * 0.024, height * 0.052));
+    const font = (italic) => `${italic ? "italic " : ""}500 ${size}px "Source Sans 3", system-ui, sans-serif`;
+    const pieces = parts.map((part) => (Array.isArray(part) ? [part[0], true] : [part, false]));
+    const widths = pieces.map(([text, italic]) => { context.font = font(italic); return context.measureText(text).width; });
+    let x = width / 2 - widths.reduce((a, b) => a + b, 0) / 2;
     context.save();
     context.globalAlpha = alpha;
     context.fillStyle = colours.text;
-    context.font = `500 ${Math.max(13, height * 0.058)}px "Source Sans 3", system-ui, sans-serif`;
-    context.textAlign = "center";
-    context.fillText(text, width / 2, height * 0.9);
+    context.textBaseline = "alphabetic";
+    pieces.forEach(([text, italic], i) => { context.font = font(italic); context.fillText(text, x, height * 0.9); x += widths[i]; });
     context.restore();
   }
 
@@ -141,7 +149,8 @@ export function mount(canvas, still = null) {
       const s = smooth(g / per);
       if (s > 0.01) glow(beadX(i), beadY, height * 0.03 * (0.4 + 0.6 * s), colours.teal, 18 * s * fade);
     });
-    caption("740 noisy numbers → 6, one per parameter", fade * smooth((p - 0.35) * 4));
+    caption([["N"], " noisy data → ", ["p"], " numbers, one per parameter (", ["N"], " ≫ ", ["p"], ")"],
+            fade * smooth((p - 0.35) * 4));
   }
 
   function curve(points, b, colour, lineWidth, blur) {
@@ -163,8 +172,8 @@ export function mount(canvas, still = null) {
     context.globalAlpha = fade;
     context.fillStyle = "rgba(63, 213, 196, 0.16)"; // the band: two standard deviations
     context.beginPath();
-    now.forEach(([x, m, s], i) => (i ? context.lineTo(b.x(x), b.y(m + 2 * s * 0.55)) : context.moveTo(b.x(x), b.y(m + 2 * s * 0.55))));
-    for (let i = now.length - 1; i >= 0; i--) context.lineTo(b.x(now[i][0]), b.y(now[i][1] - 2 * now[i][2] * 0.55));
+    now.forEach(([x, m, s], i) => (i ? context.lineTo(b.x(x), b.y(m + 2 * s * 0.4)) : context.moveTo(b.x(x), b.y(m + 2 * s * 0.4))));
+    for (let i = now.length - 1; i >= 0; i--) context.lineTo(b.x(now[i][0]), b.y(now[i][1] - 2 * now[i][2] * 0.4));
     context.fill();
     curve(now.map(([x, m]) => [x, m]), b, colours.teal, Math.max(2, height * 0.009), 14);
     runs.forEach((x, i) => {
@@ -172,7 +181,7 @@ export function mount(canvas, still = null) {
       if (a > 0) glow(b.x(x), b.y(truth(x)), height * 0.016 * a, colours.amber, 12 * a);
     });
     context.globalAlpha = 1;
-    caption("a few hundred runs of the model → a Gaussian Process", fade * smooth((p - 0.1) * 4));
+    caption(["a few hundred runs of the model → a Gaussian Process"], fade * smooth((p - 0.1) * 4));
   }
 
   function path(points, b2) {
@@ -212,7 +221,7 @@ export function mount(canvas, still = null) {
       context.restore();
     }
     context.globalAlpha = 1;
-    caption("the emulator's posterior (filled) is the exact model's (dashed)", fade * smooth((p - 0.1) * 4));
+    caption(["the emulator's posterior (filled) is the exact model's (dashed)"], fade * smooth((p - 0.1) * 4));
   }
 
   function frame(t) {
@@ -227,6 +236,9 @@ export function mount(canvas, still = null) {
     if (t < beats.compress[1]) drawCompress(within(t, beats.compress), fadeIn("compress"));
     else if (t < beats.emulate[1]) drawEmulate(within(t, beats.emulate), fadeIn("emulate"));
     else if (t < beats.sample[1]) drawSample(within(t, beats.sample), fadeIn("sample"));
+    // which step is shown: the evidence follows from the samples, at the end of the last beat
+    const step = t < beats.compress[1] ? 0 : t < beats.emulate[1] ? 1 : within(t, beats.sample) < 0.72 ? 2 : 3;
+    if (step !== shown) { shown = step; canvas.dispatchEvent(new CustomEvent("em-beat", { detail: step })); }
   }
 
   function tick(now) {
