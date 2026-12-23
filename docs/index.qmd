@@ -6,16 +6,7 @@ body-classes: em-home
 ---
 
 ```{=html}
-<section class="em-hero">
-  <img class="em-banner" src="assets/emumoped-banner.png" alt="emumoped">
-  <p class="em-lead">Gaussian Process emulators of MOPED-compressed data</p>
-  <nav class="em-buttons">
-    <a class="primary" href="get-started.html">Get started</a>
-    <a href="how-it-works.html">How it works</a>
-    <a href="examples/jla.html">Examples</a>
-    <a href="api/index.html">API</a>
-  </nav>
-</section>
+<p class="em-lead">Gaussian Process emulators of MOPED-compressed data</p>
 
 <section class="em-showcase">
 <canvas id="em-cover" class="em-cover" role="img"

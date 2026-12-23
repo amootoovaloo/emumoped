@@ -131,21 +131,21 @@ body.quarto-dark .cell-output pre, body.quarto-dark .cell-output pre code { colo
 .panel-tabset .nav-tabs .nav-link.active { color: var(--bs-body-color); background: transparent; font-weight: 600; }
 body.quarto-dark .panel-tabset .nav-tabs .nav-link.active { color: #eceef6; border-color: #2a2f45 #2a2f45 transparent; }
 
-/* ---------- landing page: the banner, one sentence, the buttons ---------- */
+/* ---------- landing page: one screen, without scrolling ---------- */
 .em-home #title-block-header { display: none; }
-.em-home main.content { max-width: 72rem; margin-left: auto; margin-right: auto; }
-.em-home .navbar-nav.me-auto { visibility: hidden; }   /* the buttons below repeat these links */
-.em-hero { margin: 1.2rem 0 3rem; }
-.em-hero img.em-banner { display: block; width: 100%; height: auto; border-radius: 22px;
-  box-shadow: 0 24px 60px rgba(7, 9, 11, .18); }
-.em-lead { font-family: "Source Serif 4", Georgia, serif; font-size: clamp(1.25rem, 2.1vw, 1.7rem); line-height: 1.45;
-  font-weight: 500; letter-spacing: -.01em; max-width: 60rem; margin: 2rem auto 1.4rem; text-align: center; }
-.em-buttons { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; }
-.em-buttons a { padding: .6rem 1.25rem; border-radius: 999px; border: 1.5px solid var(--bs-border-color);
-  color: var(--bs-body-color); text-decoration: none; font-weight: 500; transition: all .15s ease; }
-.em-buttons a:hover { border-color: var(--em-a); color: var(--em-a); transform: translateY(-1px); }
-.em-buttons a.primary { background: var(--em-a); border-color: var(--em-a); color: #fff; }
-.em-buttons a.primary:hover { filter: brightness(1.08); color: #fff; }
+.em-home main.content { grid-column: screen-start-inset / screen-end-inset; max-width: 100rem; margin: 0 auto;
+  padding: 0 clamp(1rem, 3vw, 3rem); width: 100%; }
+.em-home #quarto-content { padding-top: 0; }
+/* the four links of the navbar, as buttons beside the wordmark */
+.em-home .navbar-nav.me-auto { gap: .5rem; margin-left: .8rem; }
+.em-home .navbar-nav.me-auto .nav-link { padding: .38rem 1rem !important; border-radius: 999px;
+  border: 1.5px solid var(--bs-border-color); font-weight: 500; transition: all .15s ease; }
+.em-home .navbar-nav.me-auto .nav-link:hover { border-color: var(--em-a); color: var(--em-a); transform: translateY(-1px); }
+.em-home .navbar-nav.me-auto .nav-item:first-child .nav-link { background: var(--em-a); border-color: var(--em-a);
+  color: #fff; }
+.em-home .navbar-nav.me-auto .nav-item:first-child .nav-link:hover { filter: brightness(1.08); color: #fff; }
+.em-lead { font-family: "Source Serif 4", Georgia, serif; font-size: clamp(1.25rem, 2.1vw, 1.75rem); line-height: 1.35;
+  font-weight: 500; letter-spacing: -.01em; margin: 1.4rem auto 1.3rem; text-align: center; }
 
 /* the four steps, one wide row */
 .em-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; margin: 3rem 0 3rem; counter-reset: step; }
@@ -168,7 +168,9 @@ body.quarto-dark .panel-tabset .nav-tabs .nav-link.active { color: #eceef6; bord
 
 /* the cover: the animation (16:10) beside the four steps, which light up with it */
 .em-showcase { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.4rem; align-items: stretch;
-  margin: 0 0 3rem; }
+  margin: 0 auto 1.5rem;
+  /* the animation (16:10, about 62% of the row) as tall as the screen leaves: below the navbar and the lead */
+  max-width: calc((100vh - 13rem) * 2.6 + 1.4rem); }
 canvas.em-cover { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 22px;
   box-shadow: 0 24px 60px rgba(7, 9, 11, .18); }
 .em-showcase .em-steps { grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); gap: .8rem; margin: 0; }
