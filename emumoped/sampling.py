@@ -169,12 +169,13 @@ def sample(
                      float(np.mean(accepted)), _duration(done.seconds + elapsed), _duration(left))  # fmt: skip
     total = done.then(sampler, time.perf_counter() - t0)
     burn = int(settings.burn_in * settings.steps)
-    info = {"sampler": "emcee", "settings": settings.to_dict(), "seconds": total.seconds,
-            "acceptance": float(np.mean(total.accepted / settings.steps))}  # fmt: skip
-    info["gelman_rubin"] = dict(zip(names, gelman_rubin(total.chain[burn:]).tolist()))
-    worst = max(info["gelman_rubin"], key=info["gelman_rubin"].get)
-    log.info("%s, acceptance %.2f, largest split R-hat %.4f (%s)", _duration(total.seconds), info["acceptance"],
-             info["gelman_rubin"][worst], worst)  # fmt: skip
+    r_hat: dict[str, float] = dict(zip(names, gelman_rubin(total.chain[burn:]).tolist()))
+    acceptance = float(np.mean(total.accepted / settings.steps))
+    info = {"sampler": "emcee", "settings": settings.to_dict(), "seconds": total.seconds, "acceptance": acceptance,
+            "gelman_rubin": r_hat}  # fmt: skip
+    worst = max(r_hat, key=lambda name: r_hat[name])
+    log.info("%s, acceptance %.2f, largest split R-hat %.4f (%s)", _duration(total.seconds), acceptance,
+             r_hat[worst], worst)  # fmt: skip
     if path is not None:
         path.unlink(missing_ok=True)
     samples = total.chain[burn:].reshape(-1, len(start))
@@ -208,6 +209,7 @@ class _Done:
 
     def save(self, path: Path, begin: np.ndarray, seed: int) -> None:
         """Write the steps, with the start and seed they came from."""
+        assert self.random_state is not None, "a checkpoint is written after some steps"
         _, keys, position, has_gauss, gauss = self.random_state
         partial = path.with_name(path.stem + ".partial.npz")
         np.savez(partial, chain=self.chain, log_prob=self.log_prob, accepted=self.accepted, seconds=self.seconds,
