@@ -1,9 +1,9 @@
-"""Compress JLA with MOPED, run the expensive model on a Latin hypercube, and train the emulator.
+r"""Compress JLA with MOPED, run the expensive model on a Latin hypercube, and train the emulator.
 
     uv run python -m examples.jla.emulate
 
 1. The MOPED vectors at the best fit of JLApp: six numbers instead of 740 magnitudes.
-2. The compressed distance moduli at ``training_points`` points of $(\\Omega_m, w_0)$, and at
+2. The compressed distance moduli at ``training_points`` points of $(\Omega_m, w_0)$, and at
    ``test_points`` other points to check the emulator.
 3. One GP per MOPED coefficient, for each mean function of ``config.jla.means``; the one
    with the smallest error on the test points, in units of the noise of the compressed

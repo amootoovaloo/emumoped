@@ -1,10 +1,10 @@
-"""The Bayesian evidence of JLA from each of the three chains, with MCEvidence.
+r"""The Bayesian evidence of JLA from each of the three chains, with MCEvidence.
 
     uv run python -m examples.jla.sample          # first: the chains
     uv run python -m examples.jla.evidence
 
 The log-posterior of the chains is the log-likelihood of the compressed data plus the
-log of the normalised prior, up to the constant of the likelihood, $-\\frac{p}{2}\\ln 2\\pi$,
+log of the normalised prior, up to the constant of the likelihood, $-\frac{p}{2}\ln 2\pi$,
 added here. Every ``thin``-th sample is used, to lower the correlation of neighbours.
 """
 

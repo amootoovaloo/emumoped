@@ -1,5 +1,4 @@
-"""Sample the posterior of JLA three ways, and compare: the exact model, the emulator's mean, and
-the emulator with its uncertainty.
+"""Sample the posterior of JLA three ways: the exact model, the emulator's mean, and with its uncertainty.
 
     uv run python -m examples.jla.emulate        # first: the compression and the emulator
     uv run python -m examples.jla.sample
@@ -67,7 +66,8 @@ def main() -> int:
         row = [p, f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
         for name in ("emulator_mean", "emulator_marginal"):
             c = chains[name]
-            row.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f}  ({(c.mean()[i] - exact.mean()[i]) / exact.std()[i]:+.2f}σ)")
+            shift = (c.mean()[i] - exact.mean()[i]) / exact.std()[i]
+            row.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f}  ({shift:+.2f}σ)")
         rows.append(row)
     console.print(table("Mean ± standard deviation (shift from the exact model)",
                         ["parameter", "exact model", "emulator, mean", "emulator, marginalised"], rows))  # fmt: skip
@@ -80,7 +80,8 @@ def main() -> int:
 
 def read_chains() -> dict[str, Chain]:
     """The three chains written by `main`."""
-    return {n: Chain.read(config.paths.jla_runs / f"{n}.npz") for n in ("simulator", "emulator_mean", "emulator_marginal")}
+    names = ("simulator", "emulator_mean", "emulator_marginal")
+    return {n: Chain.read(config.paths.jla_runs / f"{n}.npz") for n in names}
 
 
 if __name__ == "__main__":

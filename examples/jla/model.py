@@ -6,7 +6,8 @@ The data are the apparent magnitudes $m_{B,i}$ of 740 type Ia supernovae (Betoul
 $$
 m_{B,i} = 5\log_{10}\frac{d_L(z_i)}{10\,\mathrm{pc}} + M + \Delta_M\, h_i - \alpha\, x_{1,i} + \beta\, c_i,
 \qquad
-d_L(z) = (1 + z)\frac{c}{H_0}\int_0^z \frac{\mathrm{d}z'}{\sqrt{\Omega_m (1 + z')^3 + (1 - \Omega_m)(1 + z')^{3(1 + w_0)}}},
+d_L(z) = (1 + z)\frac{c}{H_0}\int_0^z
+\frac{\mathrm{d}z'}{\sqrt{\Omega_m (1 + z')^3 + (1 - \Omega_m)(1 + z')^{3(1 + w_0)}}},
 $$
 
 with $H_0 = 70$ km/s/Mpc (its value is absorbed by $M$), $h_i = 1$ for host galaxies of

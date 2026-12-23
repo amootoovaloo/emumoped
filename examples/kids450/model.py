@@ -231,6 +231,19 @@ class KiDSModel:
         ee = np.ravel(out)
         return ee[self.used[: len(ee)]]
 
+    def sigma8_omega_m(self, physics: np.ndarray) -> np.ndarray:
+        r"""$\sigma_8$ and $\Omega_m$ from CLASS, for the first seven parameters (to get $S_8$)."""
+        omega_cdm, omega_b, ln_as, n_s, h, _, m_nu = (float(v) for v in physics[:7])
+        cosmo = Class()
+        cosmo.set({"omega_cdm": omega_cdm, "omega_b": omega_b, "ln10^{10}A_s": ln_as, "n_s": n_s, "h": h,
+                   "output": "mPk", **neutrinos, "m_ncdm": m_nu / neutrinos["deg_ncdm"]})  # fmt: skip
+        try:
+            cosmo.compute()
+            return np.array([cosmo.sigma8(), cosmo.Omega_m()])
+        finally:
+            cosmo.struct_cleanup()
+            cosmo.empty()
+
     def cheap(self, noise_amplitudes: np.ndarray) -> np.ndarray:
         """The noise and B-mode band powers used (48), linear in the three noise amplitudes."""
         return self.noise @ np.asarray(noise_amplitudes) + self.b_modes
