@@ -1,7 +1,7 @@
 ---
 title: "emumoped"
 toc: false
-page-layout: article
+page-layout: full
 body-classes: em-home
 ---
 
@@ -19,12 +19,12 @@ body-classes: em-home
 
 <nav class="em-steps">
   <a class="compress" href="how-it-works.html#compression"><strong>Compress</strong>
-    <span>MOPED turns the data into one number per parameter, of unit variance, losing nothing at the best fit.</span></a>
+    <span>MOPED compresses the data to one number per parameter, each with unit variance.</span></a>
   <a class="emulate" href="how-it-works.html#emulation"><strong>Emulate</strong>
     <span>A few hundred runs of the expensive model train one Gaussian Process per number.</span></a>
   <a class="sample" href="how-it-works.html#inference"><strong>Sample</strong>
     <span>emcee samples the posterior, with the emulator's uncertainty marginalised exactly.</span></a>
   <a class="evidence" href="how-it-works.html#evidence"><strong>Evidence</strong>
-    <span>MCEvidence gives the Bayesian evidence from the samples themselves.</span></a>
+    <span>MCEvidence computes the Bayesian evidence directly from the posterior samples.</span></a>
 </nav>
 ```
