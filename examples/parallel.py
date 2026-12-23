@@ -4,11 +4,16 @@ Each process builds the model once (from a function given by its module and name
 that it can be imported in a fresh process) and then evaluates its share of the points.
 A point where the model fails (for example CLASS, at an extreme corner of the prior)
 gives a row of NaN, and the failure is logged, rather than stopping the run.
+
+Each process uses ``threads`` threads (OpenMP, as in CLASS, and the linear algebra), set
+before the model is imported. With many processes, one thread each is fastest: more
+threads than cores only makes them wait for each other.
 """
 
 import importlib
 import logging
 import multiprocessing
+import os
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 
@@ -19,8 +24,13 @@ log = logging.getLogger(__name__)
 _model: Callable | None = None
 
 
-def _build(module: str, name: str) -> None:
+_thread_variables = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+
+
+def _build(module: str, name: str, threads: int) -> None:
     global _model
+    for variable in _thread_variables:
+        os.environ[variable] = str(threads)
     _model = getattr(importlib.import_module(module), name)()
 
 
@@ -39,11 +49,13 @@ class ParallelModel:
         module: The module of the function that builds the model, e.g. ``examples.kids450.emulate``.
         name: The name of that function; the model it returns maps one point to an array.
         processes: Number of processes.
+        threads: Number of threads of each process.
     """
 
-    def __init__(self, module: str, name: str, processes: int):
+    def __init__(self, module: str, name: str, processes: int, threads: int = 1):
         context = multiprocessing.get_context("spawn")
-        self.pool = ProcessPoolExecutor(processes, mp_context=context, initializer=_build, initargs=(module, name))
+        self.pool = ProcessPoolExecutor(processes, mp_context=context, initializer=_build,
+                                        initargs=(module, name, threads))  # fmt: skip
 
     def __call__(self, points: np.ndarray) -> np.ndarray:
         """The model at each row of ``points``, stacked; rows of NaN where it failed."""

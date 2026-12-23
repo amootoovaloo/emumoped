@@ -34,7 +34,7 @@ def main() -> int:
     enable_logging(everything=True, file=config.paths.log_file("kids450.evidence"))
     chains = read_chains()
     p = len(config.kids.names)
-    parallel = ParallelModel("examples.kids450.evidence", "build_sigma8", config.kids.processes)
+    parallel = ParallelModel("examples.kids450.evidence", "build_sigma8", config.kids.processes, config.kids.threads)
     rows = []
     try:
         for name, chain in chains.items():

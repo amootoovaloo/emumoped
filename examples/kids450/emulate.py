@@ -100,7 +100,7 @@ def main() -> int:
     s, runs = config.kids, config.paths.kids_runs
     runs.mkdir(parents=True, exist_ok=True)
     model, prior = build_model(), Prior(s.prior)
-    full = ParallelModel("examples.kids450.emulate", "build_model", s.processes)
+    full = ParallelModel("examples.kids450.emulate", "build_model", s.processes, s.threads)
     try:
         fiducial = best_fit(model, full)
     finally:
@@ -115,7 +115,7 @@ def main() -> int:
     bounds = [(v[1], v[2]) for v in s.prior.values()]
     x_train = latin_hypercube(s.training_points, bounds[: s.emulated], seed=0)
     x_test = latin_hypercube(s.test_points, bounds[: s.emulated + 1], seed=1)  # with A_IA
-    terms = ParallelModel("examples.kids450.emulate", "build_terms", s.processes)
+    terms = ParallelModel("examples.kids450.emulate", "build_terms", s.processes, s.threads)
     start = time.perf_counter()
     try:
         y_train, y_test = terms(x_train), terms(x_test[:, : s.emulated])

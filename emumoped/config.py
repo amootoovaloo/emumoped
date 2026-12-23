@@ -71,6 +71,10 @@ class SamplerSettings:
         spread: Size of the ball the walkers start in, relative to each parameter's
             scale (its standard deviation for a normal prior, its width for a uniform one).
         seed: Seed of the starting points and of emcee.
+        progress_lines: How many times to log the progress (step, acceptance, time
+            left) during a run; 0 for none.
+        save_every: Number of steps between checkpoints, when `sample` is given a
+            checkpoint file; 0 for none. A run that stops can then be resumed.
     """
 
     steps: int = 5000
@@ -78,6 +82,8 @@ class SamplerSettings:
     burn_in: float = 0.3
     spread: float = 1e-3
     seed: int = 0
+    progress_lines: int = 10
+    save_every: int = 0
 
     def to_dict(self) -> dict:
         """Settings as a dictionary of plain values."""

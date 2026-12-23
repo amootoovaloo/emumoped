@@ -189,7 +189,11 @@ class KiDS:
         means: The mean functions to try.
         sampler: Settings of emcee for the emulator.
         simulator_steps: Steps of emcee with the exact model (CLASS at every step).
-        processes: Number of processes that run CLASS in parallel.
+        processes: Number of processes that run CLASS in parallel. emcee moves half of the
+            walkers at a time, so half of the walkers (22) runs CLASS once in each process;
+            with fewer processes, the last points of each half-step wait for a second round.
+        threads: Number of threads of each of these processes; processes × threads should
+            not exceed the number of cores.
         step: Step of the finite differences of MOPED, relative to each prior width.
         best_fit_step: Step of the finite differences of the search for the best fit,
             relative to each prior width.
@@ -221,9 +225,10 @@ class KiDS:
     near_fraction: float = 0.2
     gp: GPSettings = GPSettings(restarts=2, transform="log")
     means: tuple[str, ...] = ("linear", "quadratic")
-    sampler: SamplerSettings = SamplerSettings(steps=10000, walkers=44)
+    sampler: SamplerSettings = SamplerSettings(steps=10000, walkers=44, save_every=100)
     simulator_steps: int = 3000
-    processes: int = 20
+    processes: int = 22
+    threads: int = 1
     step: float = 1e-3
     best_fit_step: float = 1e-4
     evidence_thin: int = 20

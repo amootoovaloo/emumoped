@@ -7,7 +7,8 @@ The compressed likelihood is the same in the three; only the model of the EE ban
 changes (CLASS, or the emulator of their three terms). The intrinsic alignments, the noise
 and the B modes are applied exactly in all of them. With
 the exact model, CLASS runs for all the walkers at once, in ``config.kids.processes``
-processes. Writes the chains to examples/kids450/runs/.
+processes. Writes the chains to examples/kids450/runs/. Each chain is saved as it runs, every
+``config.kids.sampler.save_every`` steps, so a run that stops resumes where it was.
 """
 
 import logging
@@ -69,12 +70,12 @@ def main() -> int:
     emulator = Emulator.read(runs / "emulator.npz")
     with np.load(runs / "best_fit.npz") as f:
         start = f["best_fit"]
-    parallel = ParallelModel("examples.kids450.emulate", "build_model", s.processes)
+    parallel = ParallelModel("examples.kids450.emulate", "build_model", s.processes, s.threads)
     chains = {}
     try:
         for name, posterior in posteriors(model, compression, emulator, Prior(s.prior), parallel).items():
             settings = replace(s.sampler, steps=s.simulator_steps) if name == "simulator" else s.sampler
-            chain = sample(posterior, start=start, settings=settings)
+            chain = sample(posterior, start=start, settings=settings, checkpoint=runs / f"{name}.checkpoint.npz")
             chain.save(runs / f"{name}.npz")
             chains[name] = chain
     finally:

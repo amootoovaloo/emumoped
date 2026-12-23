@@ -66,18 +66,26 @@ def sample(
     names: list[str] | None = None,
     scale: ArrayLike | None = None,
     progress: bool = False,
+    checkpoint: str | Path | None = None,
 ) -> Chain:
     """Sample a posterior with emcee, all walkers at once.
+
+    The progress (step, acceptance, time left) is logged ``settings.progress_lines``
+    times. With a ``checkpoint`` file and ``settings.save_every`` steps, the chain so
+    far is written there as it runs; if the file exists, from a run with the same
+    walkers, start and seed, the run resumes from it, and gives the same chain as a
+    run that never stopped. The file is removed at the end.
 
     Args:
         posterior: A `Posterior`, or a function of points of shape ``(n, p)`` returning
             their log-posterior.
         start: The centre of the ball the walkers start in, usually the best fit.
-        settings: Steps, walkers, burn-in, spread and seed.
+        settings: Steps, walkers, burn-in, spread, seed, progress and checkpoints.
         names: Names of the parameters (taken from the prior of a `Posterior`).
         scale: Scale of each parameter for the starting ball (from the prior of a
             `Posterior`; 1 otherwise).
         progress: Whether to show the progress bar of emcee.
+        checkpoint: A ``.npz`` file for the checkpoints.
 
     Returns:
         The samples after burn-in, with their log-posterior.
@@ -101,13 +109,85 @@ def sample(
     begin = start + settings.spread * scale * rng.standard_normal((walkers, len(start)))
     sampler = emcee.EnsembleSampler(walkers, len(start), log_prob, vectorize=True)
     sampler.random_state = np.random.RandomState(settings.seed).get_state()  # reproducible moves
+    state: emcee.State | np.ndarray = begin
+    path = Path(checkpoint) if checkpoint is not None else None
+    done = _Done.read(path, begin, settings.seed) if path and path.exists() else _Done.empty(walkers, len(start))
+    if done.steps:
+        state = emcee.State(done.chain[-1], log_prob=done.log_prob[-1], random_state=done.random_state)
+        log.info("resuming %s from step %d of %d (%s)", label or "the posterior", done.steps, settings.steps, path)
+    remaining = settings.steps - done.steps
     log.info("sampling %s with emcee: %d walkers, %d steps", label or "the posterior", walkers, settings.steps)
+    every = max(settings.steps // settings.progress_lines, 1) if settings.progress_lines else 0
     t0 = time.perf_counter()
-    sampler.run_mcmc(begin, settings.steps, progress=progress)
-    seconds = time.perf_counter() - t0
+    for i, _ in enumerate(sampler.sample(state, iterations=remaining, progress=progress), start=done.steps + 1):
+        if path is not None and settings.save_every and i % settings.save_every == 0 and i < settings.steps:
+            done.then(sampler, time.perf_counter() - t0).save(path, begin, settings.seed)
+        if every and i % every == 0:
+            elapsed = time.perf_counter() - t0
+            left = elapsed / (i - done.steps) * (settings.steps - i) if i > done.steps else 0.0
+            accepted = (done.accepted + sampler.backend.accepted) / i
+            log.info("step %d of %d, acceptance %.2f, %s so far, about %s left", i, settings.steps,
+                     float(np.mean(accepted)), _duration(done.seconds + elapsed), _duration(left))  # fmt: skip
+    total = done.then(sampler, time.perf_counter() - t0)
     burn = int(settings.burn_in * settings.steps)
-    info = {"sampler": "emcee", "settings": settings.to_dict(), "seconds": seconds,
-            "acceptance": float(np.mean(sampler.acceptance_fraction))}  # fmt: skip
-    log.info("%.0f s, acceptance %.2f", seconds, info["acceptance"])
-    return Chain(names, sampler.get_chain(discard=burn, flat=True), sampler.get_log_prob(discard=burn, flat=True),
-                 label, info)  # fmt: skip
+    info = {"sampler": "emcee", "settings": settings.to_dict(), "seconds": total.seconds,
+            "acceptance": float(np.mean(total.accepted / settings.steps))}  # fmt: skip
+    log.info("%s, acceptance %.2f", _duration(total.seconds), info["acceptance"])
+    if path is not None:
+        path.unlink(missing_ok=True)
+    samples = total.chain[burn:].reshape(-1, len(start))
+    return Chain(names, samples, total.log_prob[burn:].reshape(-1), label, info)
+
+
+@dataclass
+class _Done:
+    """Steps already made: the chain, its log-posterior, the accepted moves, the time and the random state."""
+
+    chain: np.ndarray  # (steps, walkers, p)
+    log_prob: np.ndarray  # (steps, walkers)
+    accepted: np.ndarray  # (walkers,)
+    seconds: float
+    random_state: tuple | None = None
+
+    @property
+    def steps(self) -> int:
+        return len(self.chain)
+
+    @classmethod
+    def empty(cls, walkers: int, p: int) -> "_Done":
+        return cls(np.empty((0, walkers, p)), np.empty((0, walkers)), np.zeros(walkers), 0.0)
+
+    def then(self, sampler: emcee.EnsembleSampler, seconds: float) -> "_Done":
+        """These steps followed by those of ``sampler``, which started from the last of them."""
+        chain = np.concatenate([self.chain, sampler.get_chain()])
+        log_prob = np.concatenate([self.log_prob, sampler.get_log_prob()])
+        accepted = self.accepted + sampler.backend.accepted
+        return _Done(chain, log_prob, accepted, self.seconds + seconds, sampler.random_state)
+
+    def save(self, path: Path, begin: np.ndarray, seed: int) -> None:
+        """Write the steps, with the start and seed they came from."""
+        _, keys, position, has_gauss, gauss = self.random_state
+        partial = path.with_name(path.stem + ".partial.npz")
+        np.savez(partial, chain=self.chain, log_prob=self.log_prob, accepted=self.accepted, seconds=self.seconds,
+                 begin=begin, seed=seed, keys=keys, position=position, has_gauss=has_gauss, gauss=gauss)  # fmt: skip
+        partial.replace(path)  # a run stopped while writing keeps the previous checkpoint
+        log.info("checkpoint at step %d: %s", self.steps, path)
+
+    @classmethod
+    def read(cls, path: Path, begin: np.ndarray, seed: int) -> "_Done":
+        """The steps in ``path``, if they are from a run with the same start, walkers and seed; none otherwise."""
+        with np.load(path) as f:
+            if f["begin"].shape != begin.shape or not np.array_equal(f["begin"], begin) or int(f["seed"]) != seed:
+                log.warning("%s is from another run (start, walkers or seed differ): starting again", path)
+                return cls.empty(*begin.shape)
+            state = ("MT19937", f["keys"], int(f["position"]), int(f["has_gauss"]), float(f["gauss"]))
+            return cls(f["chain"], f["log_prob"], f["accepted"], float(f["seconds"]), state)
+
+
+def _duration(seconds: float) -> str:
+    """A duration such as ``42 s``, ``12 min`` or ``2.5 h``."""
+    if seconds < 90:
+        return f"{seconds:.0f} s"
+    if seconds < 5400:
+        return f"{seconds / 60:.0f} min"
+    return f"{seconds / 3600:.1f} h"
