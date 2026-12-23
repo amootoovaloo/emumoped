@@ -3,8 +3,9 @@
     uv run --extra kids python -m examples.kids450.emulate    # first: the compression and the emulator
     uv run --extra kids python -m examples.kids450.sample
 
-The compressed likelihood is the same in the three; only the model of the 11 MOPED
-coefficients changes. The noise and B modes are compressed exactly in all of them. With
+The compressed likelihood is the same in the three; only the model of the EE band powers
+changes (CLASS, or the emulator of their three terms). The intrinsic alignments, the noise
+and the B modes are applied exactly in all of them. With
 the exact model, CLASS runs for all the walkers at once, in ``config.kids.processes``
 processes. Writes the chains to examples/kids450/runs/.
 """
@@ -18,6 +19,7 @@ import numpy as np
 from emumoped import Chain, Compression, Emulator, Posterior, Prior, sample
 from emumoped.logs import console, enable_logging, table
 from examples.config import config
+from examples.kids450.emulate import emulated_band_powers
 from examples.kids450.model import KiDSModel
 from examples.parallel import ParallelModel
 
@@ -28,26 +30,28 @@ chain_names = ("simulator", "emulator_mean", "emulator_marginal")
 
 def posteriors(model: KiDSModel, compression: Compression, emulator: Emulator, prior: Prior,
                parallel: ParallelModel) -> dict[str, Posterior]:  # fmt: skip
-    """The three posteriors: exact model, emulator mean, emulator mean and variance."""
-    k = config.kids.emulated
-    noise = compression.compress(model.noise.T).T  # (p, 3)
-    b_modes = compression.compress(model.b_modes)
+    """The three posteriors: exact model, emulator mean, emulator mean and covariance."""
+    b_ee = compression.vectors[:, : model.n_ee]
+    cheap_noise = compression.compress(model.noise.T).T  # (p, 3)
+    cheap_b_modes = compression.compress(model.b_modes)
+    n_physics = config.kids.emulated + 1  # with A_IA
 
     def exact(theta):
         return compression.compress(parallel(theta)), None
 
-    def emulated_mean(theta):
-        mean, _ = emulator.predict(theta[:, :k])
-        return mean + theta[:, k:] @ noise.T + b_modes, None
-
-    def emulated_marginal(theta):
-        mean, var = emulator.predict(theta[:, :k])
-        return mean + theta[:, k:] @ noise.T + b_modes, var
+    def emulated(theta, with_uncertainty: bool):
+        band_powers, variance = emulated_band_powers(emulator, theta[:, :n_physics])
+        mean = band_powers @ b_ee.T + theta[:, n_physics:] @ cheap_noise.T + cheap_b_modes
+        if not with_uncertainty:
+            return mean, None
+        return mean, np.einsum("ab,nb,cb->nac", b_ee, variance, b_ee)  # B diag(var) B^T, (n, p, p)
 
     return {
         "simulator": Posterior(prior, compression.data, exact, "exact model (CLASS)"),
-        "emulator_mean": Posterior(prior, compression.data, emulated_mean, "emulator, mean"),
-        "emulator_marginal": Posterior(prior, compression.data, emulated_marginal, "emulator, marginalised"),
+        "emulator_mean": Posterior(prior, compression.data, lambda t: emulated(t, False), "emulator, mean"),
+        "emulator_marginal": Posterior(
+            prior, compression.data, lambda t: emulated(t, True), "emulator, marginalised"
+        ),  # fmt: skip
     }
 
 

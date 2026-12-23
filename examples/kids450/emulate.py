@@ -127,6 +127,10 @@ def main() -> int:
     x_test, y_test = without_failures(x_test, y_test, "test")
     n = model.n_ee
     y_train, y_test = positive_terms(y_train.reshape(-1, 3, n)), y_test.reshape(-1, 3, n)
+    positive = (y_train > 0).all(axis=1)  # the log needs it; a band window can dip below zero at an extreme point
+    if not positive.all():
+        log.warning("%d training points have a band-power term of the wrong sign, and are left out", (~positive).sum())
+    x_train, y_train = x_train[positive], y_train[positive]
     np.savez_compressed(runs / "training.npz", x_train=x_train, y_train=y_train, x_test=x_test, terms_test=y_test)
 
     # the exact compressed coefficients of the test points, and the ones closest to the data
