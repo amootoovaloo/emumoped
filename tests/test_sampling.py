@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from emumoped import SamplerSettings, sample
+from emumoped import SamplerSettings, gelman_rubin, sample
 
 
 def gaussian(points):
@@ -49,3 +49,19 @@ def test_a_checkpoint_of_another_run_is_ignored(tmp_path):
     fresh = sample(gaussian, start=np.zeros(2), settings=other)
     resumed = sample(gaussian, start=np.zeros(2), settings=other, checkpoint=checkpoint)
     np.testing.assert_array_equal(resumed.samples, fresh.samples)
+
+
+def test_gelman_rubin_is_one_for_independent_chains_and_large_for_separate_ones():
+    rng = np.random.default_rng(0)
+    mixed = rng.standard_normal((2000, 8, 2))
+    assert np.all(np.abs(gelman_rubin(mixed) - 1) < 0.01)
+    apart = mixed + np.arange(8)[None, :, None]  # each chain around its own mean
+    assert np.all(gelman_rubin(apart) > 1.5)
+    drifting = mixed + np.linspace(0, 3, 2000)[:, None, None]  # all chains still moving
+    assert np.all(gelman_rubin(drifting) > 1.1)
+
+
+def test_a_chain_knows_its_gelman_rubin():
+    chain = sample(gaussian, start=np.zeros(2), settings=SamplerSettings(steps=400, walkers=8, spread=0.5))
+    assert set(chain.gelman_rubin()) == {"p0", "p1"}
+    assert chain.gelman_rubin() == pytest.approx(chain.info["gelman_rubin"])

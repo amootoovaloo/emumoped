@@ -17,7 +17,7 @@ from emumoped.likelihood import Posterior, log_likelihood
 from emumoped.logs import enable_logging
 from emumoped.moped import Compression, moped_vectors
 from emumoped.priors import Prior
-from emumoped.sampling import Chain, sample
+from emumoped.sampling import Chain, gelman_rubin, sample
 
 __version__ = "1.0.0"
 __all__ = [
@@ -32,6 +32,7 @@ __all__ = [
     "SamplerSettings",
     "enable_logging",
     "fit_gp",
+    "gelman_rubin",
     "latin_hypercube",
     "log_evidence",
     "log_likelihood",

@@ -37,15 +37,17 @@ def copy_jla() -> dict[str, Chain]:
     """The three JLA chains, thinned, and the summary of the emulator."""
     runs, out = config.paths.jla_runs, config.paths.root / "docs" / "data" / "jla"
     out.mkdir(parents=True, exist_ok=True)
-    chains = {}
+    chains, r_hat = {}, {}
     for name in chain_names:
-        chains[name] = thinned(Chain.read(runs / f"{name}.npz"))
+        full = Chain.read(runs / f"{name}.npz")
+        r_hat[name] = full.gelman_rubin()
+        chains[name] = thinned(full)
         chains[name].save(out / f"{name}.npz")
     emulator = Emulator.read(runs / "emulator.npz")
     with np.load(runs / "training.npz") as f:
         summary = {"training_points": int(len(f["x_train"])), "test_points": int(len(f["x_test"])),
                    "model_seconds": float(f["model_seconds"]), "mean": emulator.info.get("mean"),
-                   "largest_test_error": emulator.info.get("largest_test_error")}  # fmt: skip
+                   "largest_test_error": emulator.info.get("largest_test_error"), "gelman_rubin": r_hat}  # fmt: skip
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     log.info("wrote the JLA data of the documentation to %s", out)
     return chains
@@ -63,12 +65,15 @@ def copy_kids() -> None:
                    "mean": emulator.info.get("mean"), "errors": errors}  # fmt: skip
     with np.load(runs / "best_fit.npz") as f:
         summary["best_fit"] = dict(zip([str(n) for n in f["names"]], f["best_fit"].tolist()))
-    (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    summary["gelman_rubin"] = {}
     for name in chain_names:
         if (runs / f"{name}.npz").exists():
-            thinned(Chain.read(runs / f"{name}.npz")).save(out / f"{name}.npz")
+            full = Chain.read(runs / f"{name}.npz")
+            summary["gelman_rubin"][name] = full.gelman_rubin()
+            thinned(full).save(out / f"{name}.npz")
         if (runs / f"{name}_s8.npy").exists():
             np.save(out / f"{name}_s8.npy", np.load(runs / f"{name}_s8.npy"))
+    (out / "summary.json").write_text(json.dumps(summary, indent=2))
     log.info("wrote the KiDS-450 data of the documentation to %s", out)
 
 

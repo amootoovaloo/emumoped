@@ -46,6 +46,18 @@ class Chain:
         """Standard deviation of each parameter."""
         return self.samples.std(axis=0)
 
+    def gelman_rubin(self) -> dict[str, float]:
+        r"""The split $\hat{R}$ of each parameter, with the walkers as the chains (see `gelman_rubin`).
+
+        The samples of a chain made by `sample` are in the order of the steps, all the
+        walkers of a step together, so the walkers are recovered from their number.
+        """
+        if "thinned" in self.info:
+            raise ValueError("the walkers of a thinned chain are mixed: use the R-hat of the full chain")
+        walkers = self.info["settings"]["walkers"] or 4 * len(self.names)
+        by_walker = self.samples.reshape(-1, walkers, len(self.names))  # (steps, walkers, p)
+        return dict(zip(self.names, gelman_rubin(by_walker).tolist()))
+
     def save(self, path: str | Path) -> None:
         """Write the chain to a ``.npz`` file."""
         np.savez_compressed(path, names=np.array(self.names), samples=self.samples, log_prob=self.log_prob,
@@ -57,6 +69,33 @@ class Chain:
         with np.load(path, allow_pickle=False) as f:
             return cls([str(n) for n in f["names"]], f["samples"], f["log_prob"], str(f["label"]),
                        json.loads(str(f["info"])))  # fmt: skip
+
+
+def gelman_rubin(samples: ArrayLike) -> np.ndarray:
+    r"""The split $\hat{R}$ of Gelman and Rubin (1992), as in Gelman et al. (2013), for each parameter.
+
+    Each chain is cut in two halves, so that a trend inside one shows as well as a
+    difference between them. With $m$ half-chains of $n$ samples, $W$ the mean of their
+    variances and $B/n$ the variance of their means,
+
+    $$
+    \hat{R} = \sqrt{\frac{\frac{n - 1}{n} W + \frac{B}{n}}{W}},
+    $$
+
+    which tends to 1 as the chains converge; below about 1.01 is usual.
+
+    Args:
+        samples: The samples of shape ``(steps, chains, p)``, such as the walkers of emcee.
+
+    Returns:
+        $\hat{R}$ of each parameter, of shape ``(p,)``.
+    """
+    samples = np.asarray(samples, dtype=float)
+    n = samples.shape[0] // 2
+    halves = np.concatenate([samples[:n], samples[n : 2 * n]], axis=1)  # (n, 2 * chains, p)
+    within = halves.var(axis=0, ddof=1).mean(axis=0)
+    between_over_n = halves.mean(axis=0).var(axis=0, ddof=1)
+    return np.sqrt(((n - 1) / n * within + between_over_n) / within)
 
 
 def sample(
@@ -132,7 +171,10 @@ def sample(
     burn = int(settings.burn_in * settings.steps)
     info = {"sampler": "emcee", "settings": settings.to_dict(), "seconds": total.seconds,
             "acceptance": float(np.mean(total.accepted / settings.steps))}  # fmt: skip
-    log.info("%s, acceptance %.2f", _duration(total.seconds), info["acceptance"])
+    info["gelman_rubin"] = dict(zip(names, gelman_rubin(total.chain[burn:]).tolist()))
+    worst = max(info["gelman_rubin"], key=info["gelman_rubin"].get)
+    log.info("%s, acceptance %.2f, largest split R-hat %.4f (%s)", _duration(total.seconds), info["acceptance"],
+             info["gelman_rubin"][worst], worst)  # fmt: skip
     if path is not None:
         path.unlink(missing_ok=True)
     samples = total.chain[burn:].reshape(-1, len(start))

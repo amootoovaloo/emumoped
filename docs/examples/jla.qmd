@@ -76,19 +76,21 @@ light_and_dark(lambda: triangle(exact, [chains["emulator_marginal"]], width=6.5,
 #| echo: false
 #| output: asis
 p = len(names)
-rows = ["| | Time per evaluation | $\\ln Z$ (MCEvidence) |", "|---|--:|--:|"]
+rows = ["| | Time per evaluation | $\\ln Z$ (MCEvidence) | Largest $\\hat{R}$ |", "|---|--:|--:|--:|"]
 for name, label in (("simulator", "Exact model"), ("emulator_mean", "Emulator, mean"),
                     ("emulator_marginal", "Emulator, marginalised")):
     c = chains[name]
     s = c.info["settings"]
     ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
     z = emumoped.log_evidence(c.samples[::2], c.log_prob[::2] - 0.5 * p * np.log(2 * np.pi), split=True)
-    rows.append(f"| {label} | {ms:.2f} ms | {z.value:.2f} |")
+    r_hat = max(summary["gelman_rubin"][name].values())
+    rows.append(f"| {label} | {ms:.2f} ms | {z.value:.2f} | {r_hat:.4f} |")
 print("\n".join(rows))
 ```
 
-The evidence of the three agrees within the noise of the estimator, about 0.1 to 0.2 for chains
-of this length. The emulator's marginalised uncertainty changes nothing here: its error is far
+$\hat{R}$ is the split Gelman–Rubin statistic of each parameter, with the walkers as the chains;
+the largest of the six is shown, and values below 1.01 mean the chains have converged. The
+evidence of the three agrees within the noise of the estimator. The emulator's marginalised uncertainty changes nothing here: its error is far
 below the noise.
 
 ## Run it

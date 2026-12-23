@@ -108,9 +108,9 @@ class JLA:
     test_points: int = 100
     gp: GPSettings = GPSettings(restarts=5)
     means: tuple[str, ...] = ("constant", "linear", "quadratic")
-    sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=24)
-    simulator_steps: int = 3000
-    fiducial_sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=44)
+    # the autocorrelation time is about 110 steps: 32000 steps with 10% burn-in give R-hat below 1.01
+    sampler: SamplerSettings = SamplerSettings(steps=32000, walkers=24, burn_in=0.1, save_every=1000)
+    simulator_steps: int = 32000
     step: float = 1e-5
     best_fit_evaluations: int = 4000
     best_fit_tolerance: float = 1e-8

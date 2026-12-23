@@ -18,6 +18,7 @@ band powers, which carry the signal, and 24 BB band powers, a test of systematic
 import sys
 
 sys.path.insert(0, "../..")  # the repository, for the settings of the examples
+import json
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,7 @@ from emumoped.plotting import light_and_dark, triangle
 from examples.config import config
 
 data = Path("../data/kids450")
+summary = json.loads((data / "summary.json").read_text())
 chain_names = ("simulator", "emulator_mean", "emulator_marginal")
 chains = {n: emumoped.Chain.read(data / f"{n}.npz") for n in chain_names if (data / f"{n}.npz").exists()}
 s8 = {n: np.load(data / f"{n}_s8.npy")[:, 2] for n in chain_names if (data / f"{n}_s8.npy").exists()}
@@ -103,20 +105,23 @@ if not done:
     print("::: {.callout-note}\nThe chains are running; this section fills in when they finish.\n:::")
 else:
     p = len(chains["simulator"].names)
-    rows = ["| | $S_8$ | Time per evaluation | $\\ln Z$ (MCEvidence) |", "|---|--:|--:|--:|"]
+    rows = ["| | $S_8$ | Time per evaluation | $\\ln Z$ (MCEvidence) | Largest $\\hat{R}$ |", "|---|--:|--:|--:|--:|"]
     for name, label in zip(chain_names, ("Exact model", "Emulator, mean", "Emulator, marginalised")):
         c = chains[name]
         s = c.info["settings"]
         ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
         z = emumoped.log_evidence(c.samples[::2], c.log_prob[::2] - 0.5 * p * np.log(2 * np.pi), split=True)
         s8_cell = f"{s8[name].mean():.3f} ± {s8[name].std():.3f}" if name in s8 else "–"
-        rows.append(f"| {label} | {s8_cell} | {ms:.1f} ms | {z.value:.2f} |")
+        r_hat = max(summary["gelman_rubin"][name].values())
+        rows.append(f"| {label} | {s8_cell} | {ms:.1f} ms | {z.value:.2f} | {r_hat:.4f} |")
     print("\n".join(rows))
 ```
 
 $S_8 = \sigma_8\sqrt{\Omega_m/0.3}$ needs $\sigma_8$, which the emulator does not give: CLASS
 computes it for a thinned set of the samples. The time per evaluation of the exact model is
-CLASS on `{python} config.kids.processes` processes, shared by the walkers.
+CLASS on `{python} config.kids.processes` processes, shared by the walkers. $\hat{R}$ is the
+split Gelman–Rubin statistic, with the walkers as the chains: the largest of the 11
+parameters, converged below 1.01.
 
 ## Run it
 

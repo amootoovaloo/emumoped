@@ -58,7 +58,7 @@ def main() -> int:
     chains = {}
     for name, posterior in posteriors(model, compression, emulator, prior).items():
         settings = replace(s.sampler, steps=s.simulator_steps) if name == "simulator" else s.sampler
-        chain = sample(posterior, start=start, settings=settings)
+        chain = sample(posterior, start=start, settings=settings, checkpoint=runs / f"{name}.checkpoint.npz")
         chain.save(runs / f"{name}.npz")
         chains[name] = chain
 
