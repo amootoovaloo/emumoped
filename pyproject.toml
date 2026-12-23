@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "emumoped"
+dynamic = ["version"]
+description = "Gaussian Process emulators of MOPED-compressed data, for fast parameter inference"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "jax>=0.4.30", "emcee>=3.1", "rich>=13"]
+
+[project.urls]
+Documentation = "https://amootoovaloo.github.io/emumoped/"
+Repository = "https://github.com/amootoovaloo/emumoped"
+
+[project.optional-dependencies]
+plots = ["matplotlib>=3.8", "getdist>=1.4"]
+# the KiDS-450 example of examples/kids450, which runs CLASS
+kids = ["classy>=3.4"]
+
+[dependency-groups]
+dev = ["pytest", "ruff", "mypy>=1.10", "quarto-cli>=1.6", "griffe>=1.0", "jupyter>=1.0", "nbformat", "nbclient", "ipykernel", "matplotlib>=3.8", "getdist>=1.4", "pyyaml>=6"]
+
+[tool.hatch.version]
+path = "emumoped/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["emumoped"]
+
+[tool.hatch.build.targets.sdist]
+include = ["emumoped", "README.md", "LICENSE", "LICENSES"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "D"]
+ignore = ["D105", "D107"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["emumoped", "examples"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["emumoped"]
+ignore_missing_imports = true

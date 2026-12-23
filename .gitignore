@@ -1,0 +1,26 @@
+# Outside git: the KiDS-450 data (downloaded), runs, logs
+examples/kids450/data/
+examples/*/runs/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Docs (built by Quarto)
+docs/_site/
+docs/.quarto/
+docs/_freeze/
+**/*.quarto_ipynb
+
+# Editors and macOS
+.vscode/
+.DS_Store
