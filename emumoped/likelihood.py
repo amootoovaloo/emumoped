@@ -79,4 +79,5 @@ class Posterior:
         if inside.any():
             mean, var = self.model(theta[inside])
             out[inside] = lp[inside] + np.asarray(log_likelihood(self.data, mean, var))
+        out[np.isnan(out)] = -np.inf  # where the model failed
         return out

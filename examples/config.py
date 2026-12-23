@@ -85,6 +85,8 @@ class JLA:
         sampler: Settings of emcee for the emulator.
         simulator_steps: Steps of emcee with the exact model, which is much slower.
         step: Step of the finite differences of MOPED, for each parameter.
+        hubble: $H_0$ in km/s/Mpc; its value is absorbed by $M$.
+        evidence_thin: Every how many samples MCEvidence uses.
     """
 
     names: tuple[str, ...] = ("omega_m", "w0", "M", "delta_M", "alpha", "beta")
@@ -107,6 +109,56 @@ class JLA:
     sampler: SamplerSettings = SamplerSettings(steps=5000, walkers=24)
     simulator_steps: int = 3000
     step: float = 1e-5
+    hubble: float = 70.0
+    evidence_thin: int = 10
+
+
+@dataclass(frozen=True)
+class KiDSTheory:
+    r"""How the KiDS-450 band powers are computed, as in the likelihood of the paper.
+
+    Attributes:
+        redshift_bins: Edges of the three tomographic bins.
+        bands_ee: Which of the 7 EE bands of each pair of bins are used.
+        bands_bb: Which of the 6 BB bands of each pair of bins are used.
+        n_redshifts: Number of redshifts of the line-of-sight integrals.
+        n_multipoles: Number of multipoles where the spectra are computed, then splined.
+        k_max: Largest wavenumber of the power spectrum, in h/Mpc.
+        class_settings: Settings of CLASS besides the parameters: halofit, and a larger
+            ``nonlinear_min_k_max`` (20 by default), without which CLASS cannot compute the
+            non-linear correction at a few extreme points of the prior (low
+            $\omega_\mathrm{cdm}$, heavy neutrinos); it changes the band powers elsewhere by
+            less than $2\times10^{-4}$ of their error bars.
+        neutrinos: Three degenerate massive neutrinos, as in the paper.
+        baryon_feedback: The coefficients of the AGN model of Harnois-Déraps et al.
+            (2015, table 2), each a constant, a term in $a$ and a term in $a^2$.
+        ia_constant: $C_1$ of the intrinsic alignments, in $h^{-2} M_\odot^{-1}\,\mathrm{Mpc}^3$.
+        ia_pivot: The pivot redshift of the intrinsic alignments.
+        ia_exponent: Their power of $(1 + z)/(1 + z_\mathrm{pivot})$.
+    """
+
+    redshift_bins: tuple[tuple[float, float], ...] = ((0.10, 0.30), (0.30, 0.60), (0.60, 0.90))
+    bands_ee: tuple[int, ...] = (0, 1, 1, 1, 1, 0, 0)
+    bands_bb: tuple[int, ...] = (1, 1, 1, 1, 0, 0)
+    n_redshifts: int = 72
+    n_multipoles: int = 39
+    k_max: float = 50.0
+    class_settings: dict = field(
+        default_factory=lambda: {"output": "mPk", "non_linear": "halofit", "nonlinear_min_k_max": 100.0}
+    )
+    neutrinos: dict = field(default_factory=lambda: {"N_ncdm": 1, "deg_ncdm": 3.0, "T_ncdm": 0.71611, "N_ur": 0.00641})
+    baryon_feedback: dict = field(
+        default_factory=lambda: {
+            "A": (0.15000, 0.30800, -0.11900),
+            "B": (1.2200, -0.6600, 0.1300),
+            "C": (1.3800, -0.7600, 0.6000),
+            "D": (0.001300, -0.002950, 0.002110),
+            "E": (3.5700, 1.8400, -2.0600),
+        }
+    )
+    ia_constant: float = 5e-14
+    ia_pivot: float = 0.3
+    ia_exponent: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -131,6 +183,10 @@ class KiDS:
         simulator_steps: Steps of emcee with the exact model (CLASS at every step).
         processes: Number of processes that run CLASS in parallel.
         step: Step of the finite differences of MOPED, relative to each prior width.
+        best_fit_step: Step of the finite differences of the search for the best fit,
+            relative to each prior width.
+        evidence_thin: Every how many samples are used for $S_8$ and MCEvidence.
+        theory: How the band powers are computed.
     """
 
     names: tuple[str, ...] = ("omega_cdm", "omega_b", "ln_As", "n_s", "h", "A_bary", "m_nu", "A_IA",
@@ -160,6 +216,9 @@ class KiDS:
     simulator_steps: int = 3000
     processes: int = 20
     step: float = 1e-3
+    best_fit_step: float = 1e-4
+    evidence_thin: int = 20
+    theory: KiDSTheory = KiDSTheory()
 
 
 @dataclass(frozen=True)

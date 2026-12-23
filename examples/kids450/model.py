@@ -13,7 +13,22 @@ likelihood of that paper, has 11 parameters:
   (the old code drew $A$ and $\gamma$ at random at each evaluation).
 
 The data and covariance are corrected for the multiplicative shear bias, and only the
-bands that the paper uses are kept.
+bands that the paper uses are kept. The settings are in ``config.kids.theory``.
+
+For each pair of bins $(i, j)$, the angular spectra are integrals along the line of sight
+of the matter power spectrum at $k = (\ell + 1/2)/r$,
+
+$$
+C^{GG}_{ij} = \frac{9}{16}\Omega_m^2\Big(\frac{H_0}{c}\Big)^4\!\int\!\mathrm{d}r\,\frac{g_i g_j}{r^2}P,
+\qquad
+C^{GI}_{ij} = \frac{3}{4}\Omega_m\Big(\frac{H_0}{c}\Big)^2\!\int\!\mathrm{d}r\,\frac{g_i n_j + g_j n_i}{r^2}F P,
+\qquad
+C^{II}_{ij} = \int\!\mathrm{d}r\,\frac{n_i n_j}{r^2}F^2 P,
+$$
+
+with $n_i(r)$ the redshift distribution of bin $i$, $g_i(r)$ its lensing efficiency, and
+$F(z)$ the amplitude of the intrinsic alignments. The band powers average
+$\ell(\ell + 1)C(\ell)/2\pi$ over the band windows of the estimator.
 """
 
 from dataclasses import dataclass
@@ -23,35 +38,97 @@ import numpy as np
 from classy import Class
 from scipy import interpolate
 
-zbin_edges = ((0.10, 0.30), (0.30, 0.60), (0.60, 0.90))
-bands_ee = (0, 1, 1, 1, 1, 0, 0)  # the bands of each pair of bins that are used
-bands_bb = (1, 1, 1, 1, 0, 0)
-nz_max = 72  # redshifts of the integrals
-n_ells = 39  # multipoles where the spectra are computed, then splined
-k_max = 50.0  # h/Mpc
-baryon_agn = {
-    "A": (0.15000, 0.30800, -0.11900),
-    "B": (1.2200, -0.6600, 0.1300),
-    "C": (1.3800, -0.7600, 0.6000),
-    "D": (0.001300, -0.002950, 0.002110),
-    "E": (3.5700, 1.8400, -2.0600),
-}  # Harnois-Deraps et al. (2015), table 2: constant, a and a^2 terms
-neutrinos = {"N_ncdm": 1, "deg_ncdm": 3.0, "T_ncdm": 0.71611, "N_ur": 0.00641}
+from examples import constants
+from examples.config import KiDSTheory
 
 
-def baryon_feedback(k_h: np.ndarray, z: float, amplitude: float) -> np.ndarray:
-    """The ratio of the power spectrum with and without baryons, at k in h/Mpc."""
-    a, x = 1.0 / (1.0 + z), np.log10(k_h)
-    c = {name: v[0] + v[1] * a + v[2] * a * a for name, v in baryon_agn.items()}
+def bin_pairs(n_bins: int) -> list[tuple[int, int]]:
+    """The pairs of redshift bins, in the order of the data: (1,1), (2,1), (2,2), (3,1), ..."""
+    return [(i, j) for i in range(n_bins) for j in range(i + 1)]
+
+
+def baryon_feedback(k: np.ndarray, z: float, amplitude: float, coefficients: dict) -> np.ndarray:
+    """The ratio of the power spectrum with and without baryons, at ``k`` in h/Mpc."""
+    a, x = 1.0 / (1.0 + z), np.log10(k)
+    c = {name: v[0] + v[1] * a + v[2] * a * a for name, v in coefficients.items()}
     return 1.0 - amplitude * (c["A"] * np.exp((c["B"] * x - c["C"]) ** 3) - c["D"] * x * np.exp(c["E"] * x))
 
 
 def critical_density(h: float) -> float:
     """The critical density today, in solar masses per cubic Mpc."""
-    mpc_cm, msun_g = 3.08568025e24, 1.98892e33
-    g = msun_g * 6.673e-8 / mpc_cm**3
-    h100 = 100.0 / (mpc_cm * 1.0e-5)
-    return 3.0 * (h * h100) ** 2 / (8.0 * np.pi * g)
+    gravity = constants.solar_mass * constants.gravitational_constant / constants.megaparsec**3
+    hubble = 100.0 * h / (constants.megaparsec * 1e-5)  # 1/s
+    return 3.0 * hubble**2 / (8.0 * np.pi * gravity)
+
+
+def integrate_along_r(integrand: np.ndarray, distance: np.ndarray) -> np.ndarray:
+    """The trapezoidal integral over the comoving distance, along the last axis."""
+    return np.sum(0.5 * (integrand[..., 1:] + integrand[..., :-1]) * np.diff(distance), axis=-1)
+
+
+def lensing_efficiency(n_of_r: np.ndarray, distance: np.ndarray, redshifts: np.ndarray) -> np.ndarray:
+    r"""$g_i(r) = 2r(1 + z)\int_r \mathrm{d}r'\, n_i(r')(r' - r)/r'$ of each bin (columns)."""
+    efficiency = np.zeros_like(n_of_r)
+    for index in range(1, len(distance) - 1):
+        r, beyond = distance[index], distance[index:]
+        integrand = (n_of_r[index:] * ((beyond - r) / beyond)[:, None]).T
+        efficiency[index] = 2.0 * r * (1.0 + redshifts[index]) * integrate_along_r(integrand, beyond)
+    return efficiency
+
+
+def read_band_powers(folder: Path, kind: str, pairs: list) -> np.ndarray:
+    """The band powers of one kind, ``"EE"`` or ``"BB"``, one row per pair of bins."""
+    return np.array([np.loadtxt(folder / f"3zbins/band_powers_{kind}_z{i + 1}xz{j + 1}.dat") for i, j in pairs])
+
+
+def shear_bias(folder: Path, pairs: list, n_ee: int, n_bb: int) -> np.ndarray:
+    """The factor $(1 + m_i)(1 + m_j)$ of each band power, EE then BB."""
+    m = np.loadtxt(folder / "3zbins/m_correction_avg.txt", usecols=[1])
+    per_pair = np.array([(1 + m[i]) * (1 + m[j]) for i, j in pairs])
+    return np.concatenate([np.repeat(per_pair, n_ee), np.repeat(per_pair, n_bb)])
+
+
+def band_windows(folder: Path, pairs: list, n_ee: int, n_bb: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The band windows of each pair, EE and BB, splined once on every integer multipole.
+
+    Returns:
+        The multipoles, the EE windows (pairs, bands, multipoles) and the BB windows.
+    """
+    matrix = np.loadtxt(folder / "3zbins/band_window_matrix_nell100.dat")
+    nodes = np.loadtxt(folder / "3zbins/multipole_nodes_for_band_window_functions_nell100.dat")
+    multipoles = np.arange(nodes[0], nodes[-1] + 1)
+    n_pairs, n_nodes = len(pairs), len(nodes)
+
+    def windows(first_row: int, first_column: int, n_bands: int) -> np.ndarray:
+        out = np.empty((n_pairs, n_bands, len(multipoles)))
+        for pair in range(n_pairs):
+            columns = slice(first_column + pair * n_nodes, first_column + (pair + 1) * n_nodes)
+            for band in range(n_bands):
+                row = matrix[first_row + pair * n_bands + band, columns]
+                out[pair, band] = interpolate.splev(multipoles, interpolate.splrep(nodes, row))
+        return out
+
+    return multipoles, windows(0, 0, n_ee), windows(n_pairs * n_ee, n_pairs * n_nodes, n_bb)
+
+
+def redshift_distributions(folder: Path, theory: KiDSTheory) -> tuple[np.ndarray, np.ndarray]:
+    """The redshifts of the integrals, and the normalised n(z) of each bin on them (columns)."""
+    centres, histograms = [], []
+    for low, high in theory.redshift_bins:
+        left, counts = np.loadtxt(folder / f"Nz_DIR/n_z_avg_{low:.2f}z{high:.2f}.hist", usecols=[0, 1], unpack=True)
+        centres.append(np.concatenate([[0.0], left + np.diff(left)[0] / 2.0]))
+        histograms.append(np.concatenate([[0.0], counts]))
+    centres, histograms = np.array(centres), np.array(histograms)
+    if theory.n_redshifts == centres.shape[1] - 1:
+        redshifts = centres[0]
+    else:
+        redshifts = np.linspace(centres.min(), centres.max(), theory.n_redshifts + 1)
+    n_of_z = np.zeros((len(redshifts), len(theory.redshift_bins)))
+    for b in range(n_of_z.shape[1]):
+        inside = (redshifts >= centres[b].min()) & (redshifts <= centres[b].max())
+        n_of_z[inside, b] = interpolate.splev(redshifts[inside], interpolate.splrep(centres[b], histograms[b]))
+        n_of_z[:, b] /= np.trapezoid(n_of_z[:, b], redshifts)
+    return redshifts, n_of_z
 
 
 @dataclass
@@ -59,115 +136,100 @@ class KiDSModel:
     """The data and the model of KiDS-450.
 
     Attributes:
+        theory: How the band powers are computed.
         data: The band powers used, corrected for the shear bias (48).
         covariance: Their covariance (48 x 48).
         redshifts: The redshifts of the integrals.
-        pz: The redshift distribution of each bin on ``redshifts``, normalised.
-        ells: The multipoles where the spectra are computed.
-        ells_sum: Every integer multipole of the band windows.
-        windows_ee: For each pair of bins, the EE band windows on ``ells_sum`` (7 x n).
-        windows_bb: The same for BB (6 x n).
+        n_of_z: The normalised redshift distribution of each bin on ``redshifts`` (columns).
+        multipoles: The multipoles where the spectra are computed (logarithmic).
+        all_multipoles: Every integer multipole of the band windows.
+        windows_ee: The EE band windows of each pair of bins on ``all_multipoles``.
         noise: The noise band powers per unit of each amplitude, for the bands used (48 x 3).
         b_modes: The band powers of the resetting bias, for the bands used (48).
-        used: Which of the 6 x (7 + 6) band powers are used.
+        used: Which of the band powers, EE then BB, are used.
     """
 
+    theory: KiDSTheory
     data: np.ndarray
     covariance: np.ndarray
     redshifts: np.ndarray
-    pz: np.ndarray
-    ells: np.ndarray
-    ells_sum: np.ndarray
+    n_of_z: np.ndarray
+    multipoles: np.ndarray
+    all_multipoles: np.ndarray
     windows_ee: np.ndarray
-    windows_bb: np.ndarray
     noise: np.ndarray
     b_modes: np.ndarray
     used: np.ndarray
 
     @classmethod
-    def read(cls, folder: str | Path) -> "KiDSModel":
+    def read(cls, folder: str | Path, theory: KiDSTheory = KiDSTheory()) -> "KiDSModel":
         """Read the data of a folder: band powers, covariance, windows, n(z), shear bias, B modes."""
         folder = Path(folder)
-        nbins = len(zbin_edges)
-        pairs = [(i, j) for i in range(nbins) for j in range(i + 1)]
-        bp_ee = [np.loadtxt(folder / f"3zbins/band_powers_EE_z{i + 1}xz{j + 1}.dat") for i, j in pairs]
-        bp_bb = [np.loadtxt(folder / f"3zbins/band_powers_BB_z{i + 1}xz{j + 1}.dat") for i, j in pairs]
-        n_ee, n_bb = len(bp_ee[0]), len(bp_bb[0])
-        band_powers = np.concatenate([np.ravel(bp_ee), np.ravel(bp_bb)])
-        covariance = np.loadtxt(folder / "3zbins/covariance_all_z_EE_BB.dat")
-        used = np.concatenate([np.tile(bands_ee, len(pairs)), np.tile(bands_bb, len(pairs))]) == 1
-
-        # shear bias: band powers / (1 + m_i)(1 + m_j), covariance / its square
-        m = np.loadtxt(folder / "3zbins/m_correction_avg.txt", usecols=[1])
-        pref = np.array([(1 + m[i]) * (1 + m[j]) for i, j in pairs])
-        m_vec = np.concatenate([np.repeat(pref, n_ee), np.repeat(pref, n_bb)])
-        data = (band_powers / m_vec)[used]
-        covariance = (covariance / np.outer(m_vec, m_vec))[np.ix_(used, used)]
-
-        # band windows, splined once on every integer multipole
-        bwm = np.loadtxt(folder / "3zbins/band_window_matrix_nell100.dat")
-        ells_intp = np.loadtxt(folder / "3zbins/multipole_nodes_for_band_window_functions_nell100.dat")
-        ells_sum = np.arange(ells_intp[0], ells_intp[-1] + 1)
-        n_l, n_c = len(ells_intp), len(pairs)
-
-        def windows(rows, cols, offset, corr):
-            sliced = bwm[rows[0] : rows[1], cols[0] : cols[1]]
-            out = []
-            for alpha in range(corr * offset, (corr + 1) * offset):
-                spline = interpolate.splrep(ells_intp, sliced[alpha, corr * n_l : (corr + 1) * n_l])
-                out.append(interpolate.splev(ells_sum, spline))
-            return np.array(out)
-
-        ee_rows, ee_cols = (0, n_c * n_ee), (0, n_c * n_l)
-        bb_rows, bb_cols = (n_c * n_ee, n_c * (n_ee + n_bb)), (n_c * n_l, 2 * n_c * n_l)
-        windows_ee = np.array([windows(ee_rows, ee_cols, n_ee, c) for c in range(n_c)])
-        windows_bb = np.array([windows(bb_rows, bb_cols, n_bb, c) for c in range(n_c)])
-
-        # redshift distributions, as in the paper: histograms splined on the integration grid
-        z_samples, hist_samples = [], []
-        for lo, hi in zbin_edges:
-            z, h = np.loadtxt(folder / f"Nz_DIR/n_z_avg_{lo:.2f}z{hi:.2f}.hist", usecols=[0, 1], unpack=True)
-            shift = np.diff(z)[0] / 2.0
-            z_samples.append(np.concatenate([[0.0], z + shift]))
-            hist_samples.append(np.concatenate([[0.0], h]))
-        z_samples, hist_samples = np.array(z_samples), np.array(hist_samples)
-        n_hist = z_samples.shape[1] - 1
-        if nz_max == n_hist:
-            redshifts = z_samples[0]
-        else:
-            redshifts = np.linspace(z_samples.min(), z_samples.max(), nz_max + 1)
-        pz = np.zeros((len(redshifts), nbins))
-        for b in range(nbins):
-            spline = interpolate.splrep(z_samples[b], hist_samples[b])
-            mask = (redshifts >= z_samples[b].min()) & (redshifts <= z_samples[b].max())
-            pz[mask, b] = interpolate.splev(redshifts[mask], spline)
-            pz[:, b] /= np.trapezoid(pz[:, b], redshifts)
+        n_bins = len(theory.redshift_bins)
+        pairs = bin_pairs(n_bins)
+        ee, bb = read_band_powers(folder, "EE", pairs), read_band_powers(folder, "BB", pairs)
+        n_ee, n_bb = ee.shape[1], bb.shape[1]
+        used = np.concatenate([np.tile(theory.bands_ee, len(pairs)), np.tile(theory.bands_bb, len(pairs))]) == 1
+        bias = shear_bias(folder, pairs, n_ee, n_bb)
+        data = (np.concatenate([ee.ravel(), bb.ravel()]) / bias)[used]
+        covariance = np.loadtxt(folder / "3zbins/covariance_all_z_EE_BB.dat") / np.outer(bias, bias)
+        covariance = covariance[np.ix_(used, used)]
+        all_multipoles, windows_ee, windows_bb = band_windows(folder, pairs, n_ee, n_bb)
+        redshifts, n_of_z = redshift_distributions(folder, theory)
 
         # noise per unit amplitude, and B modes of the resetting bias at the mean of their fit
-        sig = np.loadtxt(folder / "3zbins/sigma_int_n_eff_3zbins.dat")
-        sigma_e = np.sqrt((sig[:, 2] ** 2 + sig[:, 3] ** 2) / 2.0)
-        n_eff = sig[:, 4] / np.deg2rad(1.0 / 60.0) ** 2
-        ell_norm = ells_sum * (ells_sum + 1) / (2.0 * np.pi)
-        amp, gamma = np.loadtxt(folder / "Resetting_bias/parameters_B_mode_model.dat")[:2]
-        noise_ee, noise_bb = np.zeros((n_c, n_ee, nbins)), np.zeros((n_c, n_bb, nbins))
-        b_bb = np.zeros((n_c, n_bb))
-        for c, (i, j) in enumerate(pairs):
+        survey = np.loadtxt(folder / "3zbins/sigma_int_n_eff_3zbins.dat")
+        sigma_e = np.sqrt((survey[:, 2] ** 2 + survey[:, 3] ** 2) / 2.0)
+        n_eff = survey[:, 4] / np.deg2rad(1.0 / 60.0) ** 2  # per steradian
+        ell_factor = all_multipoles * (all_multipoles + 1) / (2.0 * np.pi)
+        amplitude, slope = np.loadtxt(folder / "Resetting_bias/parameters_B_mode_model.dat")[:2]
+        noise_ee, noise_bb = np.zeros((len(pairs), n_ee, n_bins)), np.zeros((len(pairs), n_bb, n_bins))
+        b_modes_bb = np.zeros((len(pairs), n_bb))
+        for p, (i, j) in enumerate(pairs):
             if i == j:
-                d_noise = ell_norm * sigma_e[i] ** 2 / n_eff[i]
-                noise_ee[c, :, i] = windows_ee[c] @ d_noise
-                noise_bb[c, :, i] = windows_bb[c] @ d_noise
-            x = ell_norm * sigma_e[i] * sigma_e[j] / np.sqrt(n_eff[i] * n_eff[j])
-            b_bb[c] = windows_bb[c] @ (amp * x**gamma)
-        noise = np.concatenate([noise_ee.reshape(-1, nbins), noise_bb.reshape(-1, nbins)])[used]
-        b_modes = np.concatenate([np.zeros(n_c * n_ee), b_bb.ravel()])[used]
+                shape_noise = ell_factor * sigma_e[i] ** 2 / n_eff[i]
+                noise_ee[p, :, i], noise_bb[p, :, i] = windows_ee[p] @ shape_noise, windows_bb[p] @ shape_noise
+            x = ell_factor * sigma_e[i] * sigma_e[j] / np.sqrt(n_eff[i] * n_eff[j])
+            b_modes_bb[p] = windows_bb[p] @ (amplitude * x**slope)
+        noise = np.concatenate([noise_ee.reshape(-1, n_bins), noise_bb.reshape(-1, n_bins)])[used]
+        b_modes = np.concatenate([np.zeros(len(pairs) * n_ee), b_modes_bb.ravel()])[used]
 
-        ells = np.logspace(np.log10(ells_sum[0]), np.log10(ells_sum[-1]), n_ells)
-        return cls(data, covariance, redshifts, pz, ells, ells_sum, windows_ee, windows_bb, noise, b_modes, used)
+        multipoles = np.logspace(np.log10(all_multipoles[0]), np.log10(all_multipoles[-1]), theory.n_multipoles)
+        return cls(theory, data, covariance, redshifts, n_of_z, multipoles, all_multipoles, windows_ee, noise,
+                   b_modes, used)  # fmt: skip
 
     @property
     def n_ee(self) -> int:
         """Number of EE band powers used."""
         return int(np.sum(self.used[: self.windows_ee.shape[0] * self.windows_ee.shape[1]]))
+
+    def _run_class(self, physics: np.ndarray, power_spectrum: bool = True) -> Class:
+        """CLASS, computed for the cosmological parameters among ``physics``."""
+        omega_cdm, omega_b, ln_as, n_s, h, _, m_nu = (float(v) for v in physics[:7])
+        t = self.theory
+        settings = {"omega_cdm": omega_cdm, "omega_b": omega_b, "ln10^{10}A_s": ln_as, "n_s": n_s, "h": h,
+                    **t.neutrinos, "m_ncdm": m_nu / t.neutrinos["deg_ncdm"]}  # fmt: skip
+        if power_spectrum:
+            settings |= {**t.class_settings, "z_max_pk": float(self.redshifts.max()), "P_k_max_h/Mpc": t.k_max}
+        else:
+            settings["output"] = "mPk"
+        cosmo = Class()
+        cosmo.set(settings)
+        cosmo.compute()
+        return cosmo
+
+    def _matter_power(self, cosmo: Class, distance: np.ndarray, baryons: float) -> np.ndarray:
+        """P(k, z) at k = (l + 1/2)/r for each multipole (rows) and redshift (columns), with baryons."""
+        h = cosmo.h()
+        k = (self.multipoles[:, None] + 0.5) / np.where(distance > 0, distance, np.inf)[None, :]  # 1/Mpc
+        computed = (k <= self.theory.k_max * h) & (distance[None, :] > 0)
+        power = np.zeros_like(k)
+        for column, z in enumerate(self.redshifts):
+            ks = k[computed[:, column], column]
+            if len(ks):
+                feedback = baryon_feedback(ks / h, z, baryons, self.theory.baryon_feedback)
+                power[computed[:, column], column] = cosmo.get_pk_all(ks, z, nonlinear=True) * feedback
+        return power
 
     def band_powers_ee(self, physics: np.ndarray) -> np.ndarray:
         r"""The EE band powers used (24), from CLASS: the expensive part.
@@ -176,69 +238,47 @@ class KiDSModel:
             physics: $\omega_\mathrm{cdm}$, $\omega_b$, $\ln(10^{10}A_s)$, $n_s$, $h$,
                 $A_\mathrm{bary}$, $\sum m_\nu$ (eV) and $A_\mathrm{IA}$.
         """
-        omega_cdm, omega_b, ln_as, n_s, h, a_bary, m_nu, a_ia = (float(v) for v in physics)
-        cosmo = Class()
-        cosmo.set({"omega_cdm": omega_cdm, "omega_b": omega_b, "ln10^{10}A_s": ln_as, "n_s": n_s, "h": h,
-                   "z_max_pk": float(self.redshifts.max()), "output": "mPk", "non_linear": "halofit",
-                   "P_k_max_h/Mpc": k_max, **neutrinos, "m_ncdm": m_nu / neutrinos["deg_ncdm"]})  # fmt: skip
+        baryons, alignment = float(physics[5]), float(physics[7])
+        cosmo = self._run_class(physics)
         try:
-            cosmo.compute()
-            z = self.redshifts
-            omega_m, small_h = cosmo.Omega_m(), cosmo.h()
-            growth = np.array([cosmo.scale_independent_growth_factor(zi) for zi in z])
+            omega_m, h = cosmo.Omega_m(), cosmo.h()
+            growth = np.array([cosmo.scale_independent_growth_factor(z) for z in self.redshifts])
             growth /= cosmo.scale_independent_growth_factor(0.0)
-            r, dzdr = cosmo.z_of_r(z)
-            k = (self.ells[:, None] + 0.5) / np.where(r > 0, r, np.inf)[None, :]  # 1/Mpc, (ells, z)
-            inside = (k <= k_max * small_h) & (r[None, :] > 0)
-            pk = np.zeros_like(k)
-            for iz in range(1, len(z)):
-                ks = k[inside[:, iz], iz]
-                if len(ks):
-                    pk[inside[:, iz], iz] = cosmo.get_pk_all(ks, z[iz], nonlinear=True) * baryon_feedback(
-                        ks / small_h, z[iz], a_bary
-                    )
+            distance, dz_dr = cosmo.z_of_r(self.redshifts)
+            power = self._matter_power(cosmo, distance, baryons)
         finally:
             cosmo.struct_cleanup()
             cosmo.empty()
 
-        pr = self.pz * dzdr[:, None]  # n(r), normalised in z
-        nz = len(z)
-        g = np.zeros_like(pr)  # lensing efficiency
-        for nr in range(1, nz - 1):
-            fun = pr[nr:] * ((r[nr:] - r[nr]) / r[nr:])[:, None]
-            g[nr] = np.sum(0.5 * (fun[1:] + fun[:-1]) * np.diff(r[nr:])[:, None], axis=0)
-            g[nr] *= 2.0 * r[nr] * (1.0 + z[nr])
-        factor_ia = -a_ia * 5e-14 / small_h**2 * critical_density(small_h) * omega_m / growth  # NLA, (1+z)^0
+        t = self.theory
+        n_of_r = self.n_of_z * dz_dr[:, None]
+        efficiency = lensing_efficiency(n_of_r, distance, self.redshifts)
+        tilt = ((1.0 + self.redshifts) / (1.0 + t.ia_pivot)) ** t.ia_exponent
+        alignments = -alignment * t.ia_constant / h**2 * critical_density(h) * omega_m / growth * tilt
+        inverse_r2 = np.zeros_like(distance)
+        inverse_r2[1:] = 1.0 / distance[1:] ** 2
+        lensing = (h / constants.c_over_h100) ** 2
+        ell_factor = self.all_multipoles * (self.all_multipoles + 1) / (2.0 * np.pi)
 
-        dr = np.diff(r)
-        pairs = [(i, j) for i in range(len(zbin_edges)) for j in range(i + 1)]
-        ell_norm = self.ells_sum * (self.ells_sum + 1) / (2.0 * np.pi)
-        out = []
-        for c, (i, j) in enumerate(pairs):
-            inv_r2 = np.zeros_like(r)
-            inv_r2[1:] = 1.0 / r[1:] ** 2
-            gg = g[:, i] * g[:, j] * inv_r2
-            ii = pr[:, i] * pr[:, j] * factor_ia**2 * inv_r2
-            gi = (g[:, i] * pr[:, j] + g[:, j] * pr[:, i]) * factor_ia * inv_r2
-            total = np.zeros(len(self.windows_ee[c]))
-            for kernel, scale in ((gg, 9.0 / 16.0 * omega_m**2 * (small_h / 2997.9) ** 4),
-                                  (gi, 3.0 / 4.0 * omega_m * (small_h / 2997.9) ** 2), (ii, 1.0)):  # fmt: skip
-                integrand = kernel[None, :] * pk  # zero at r = 0
-                cl = scale * np.sum(0.5 * (integrand[:, 1:] + integrand[:, :-1]) * dr[None, :], axis=1)
-                d_l = ell_norm * interpolate.splev(self.ells_sum, interpolate.splrep(self.ells, cl))
-                total += self.windows_ee[c] @ d_l
-            out.append(total)
-        ee = np.ravel(out)
+        band_powers = []
+        for pair, (i, j) in enumerate(bin_pairs(len(t.redshift_bins))):
+            shear_shear = 9.0 / 16.0 * omega_m**2 * lensing**2 * efficiency[:, i] * efficiency[:, j]
+            shear_alignment = 3.0 / 4.0 * omega_m * lensing * alignments
+            shear_alignment *= efficiency[:, i] * n_of_r[:, j] + efficiency[:, j] * n_of_r[:, i]
+            alignment_alignment = n_of_r[:, i] * n_of_r[:, j] * alignments**2
+            spectrum = sum(
+                integrate_along_r(kernel * inverse_r2 * power, distance)
+                for kernel in (shear_shear, shear_alignment, alignment_alignment)
+            )
+            d_ell = ell_factor * interpolate.splev(self.all_multipoles, interpolate.splrep(self.multipoles, spectrum))
+            band_powers.append(self.windows_ee[pair] @ d_ell)
+        ee = np.ravel(band_powers)
         return ee[self.used[: len(ee)]]
 
     def sigma8_omega_m(self, physics: np.ndarray) -> np.ndarray:
         r"""$\sigma_8$ and $\Omega_m$ from CLASS, for the first seven parameters (to get $S_8$)."""
-        omega_cdm, omega_b, ln_as, n_s, h, _, m_nu = (float(v) for v in physics[:7])
-        cosmo = Class()
-        cosmo.set({"omega_cdm": omega_cdm, "omega_b": omega_b, "ln10^{10}A_s": ln_as, "n_s": n_s, "h": h,
-                   "output": "mPk", **neutrinos, "m_ncdm": m_nu / neutrinos["deg_ncdm"]})  # fmt: skip
+        cosmo = self._run_class(physics, power_spectrum=False)
         try:
-            cosmo.compute()
             return np.array([cosmo.sigma8(), cosmo.Omega_m()])
         finally:
             cosmo.struct_cleanup()

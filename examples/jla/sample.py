@@ -49,7 +49,7 @@ def main() -> int:
     """Run the three chains and print their means and standard deviations."""
     enable_logging(everything=True, file=config.paths.log_file("jla.sample"))
     s, runs = config.jla, config.paths.jla_runs
-    model = JLAModel.read(config.paths.jla_data)
+    model = JLAModel.read(config.paths.jla_data, config.jla.hubble)
     compression = Compression.read(runs / "compression.npz")
     emulator = Emulator.read(runs / "emulator.npz")
     prior = Prior(s.prior)

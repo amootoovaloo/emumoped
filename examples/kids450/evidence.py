@@ -4,7 +4,7 @@ r"""$S_8$ and the Bayesian evidence of KiDS-450 from each of the three chains.
     uv run --extra kids python -m examples.kids450.evidence
 
 $S_8 = \sigma_8\sqrt{\Omega_m/0.3}$ needs $\sigma_8$, which the emulator does not give: CLASS
-computes it for every ``thin``-th sample, in parallel. The evidence uses MCEvidence on
+computes it for every ``config.kids.evidence_thin``-th sample, in parallel. The evidence uses MCEvidence on
 the same samples, with the log-posterior of the chains plus the constant of the
 likelihood, $-\frac{p}{2}\ln 2\pi$.
 """
@@ -23,12 +23,10 @@ from examples.parallel import ParallelModel
 
 log = logging.getLogger(__name__)
 
-thin = 20
-
 
 def build_sigma8():
     """sigma8 and Omega_m from CLASS, for the processes."""
-    return KiDSModel.read(config.paths.kids_data).sigma8_omega_m
+    return KiDSModel.read(config.paths.kids_data, config.kids.theory).sigma8_omega_m
 
 
 def main() -> int:
@@ -40,11 +38,12 @@ def main() -> int:
     rows = []
     try:
         for name, chain in chains.items():
-            samples = chain.samples[::thin]
+            thin = config.kids.evidence_thin
+            samples, log_target = chain.samples[::thin], chain.log_prob[::thin] - 0.5 * p * np.log(2 * np.pi)
             s8_om = parallel(samples)
-            s8 = s8_om[:, 0] * np.sqrt(s8_om[:, 1] / 0.3)
+            s8 = s8_om[:, 0] * np.sqrt(s8_om[:, 1] / 0.3)  # the definition of S8
             np.save(config.paths.kids_runs / f"{name}_s8.npy", np.column_stack([s8_om, s8]))
-            z = log_evidence(samples, chain.log_prob[::thin] - 0.5 * p * np.log(2 * np.pi), split=True)
+            z = log_evidence(samples, log_target, split=True)
             rows.append([name, f"{np.mean(s8):.3f} ± {np.std(s8):.3f}", f"{z.value:.3f}", str(len(samples))])
     finally:
         parallel.close()

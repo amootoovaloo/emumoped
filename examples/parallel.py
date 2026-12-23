@@ -2,14 +2,19 @@
 
 Each process builds the model once (from a function given by its module and name, so
 that it can be imported in a fresh process) and then evaluates its share of the points.
+A point where the model fails (for example CLASS, at an extreme corner of the prior)
+gives a row of NaN, and the failure is logged, rather than stopping the run.
 """
 
 import importlib
+import logging
 import multiprocessing
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 _model: Callable | None = None
 
@@ -19,9 +24,12 @@ def _build(module: str, name: str) -> None:
     _model = getattr(importlib.import_module(module), name)()
 
 
-def _run(point: np.ndarray) -> np.ndarray:
+def _run(point: np.ndarray) -> tuple[np.ndarray | None, str]:
     assert _model is not None
-    return np.asarray(_model(point))
+    try:
+        return np.asarray(_model(point)), ""
+    except Exception as error:  # the model failed at this point; the caller decides what to do
+        return None, f"{type(error).__name__}: {str(error).strip().splitlines()[-1]}"
 
 
 class ParallelModel:
@@ -38,8 +46,16 @@ class ParallelModel:
         self.pool = ProcessPoolExecutor(processes, mp_context=context, initializer=_build, initargs=(module, name))
 
     def __call__(self, points: np.ndarray) -> np.ndarray:
-        """The model at each row of ``points``, stacked."""
-        return np.array(list(self.pool.map(_run, np.atleast_2d(points), chunksize=1)))
+        """The model at each row of ``points``, stacked; rows of NaN where it failed."""
+        points = np.atleast_2d(points)
+        results = list(self.pool.map(_run, points, chunksize=1))
+        good = [value for value, _ in results if value is not None]
+        if not good:
+            raise RuntimeError(f"the model failed at every point: {results[0][1]}")
+        for point, (value, message) in zip(points, results):
+            if value is None:
+                log.warning("the model failed at %s: %s", np.round(point, 4).tolist(), message)
+        return np.array([value if value is not None else np.full_like(good[0], np.nan) for value, _ in results])
 
     def close(self) -> None:
         """Stop the processes."""

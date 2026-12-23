@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 
 def build_model() -> KiDSModel:
     """The model of the 48 band powers, for the processes."""
-    return KiDSModel.read(config.paths.kids_data)
+    return KiDSModel.read(config.paths.kids_data, config.kids.theory)
 
 
 def build_ee():
@@ -46,7 +46,7 @@ def best_fit(model: KiDSModel, prior: Prior, parallel: ParallelModel) -> np.ndar
     low = np.array([v[1] for v in s.prior.values()])
     width = np.array([v[2] - v[1] for v in s.prior.values()])
     c_inv = np.linalg.inv(model.covariance)
-    h = 1e-4
+    h = s.best_fit_step
 
     def cost_and_grad(u):  # in units of the prior box
         theta = low + width * u
@@ -94,6 +94,12 @@ def main() -> int:
     finally:
         ee.close()
     seconds = time.perf_counter() - start
+    for label, x, y in (("training", x_train, y_train), ("test", x_test, y_test)):
+        failed = np.isnan(y).any(axis=1)
+        if failed.any():
+            log.warning("CLASS failed at %d %s points, which are left out", failed.sum(), label)
+    keep_train, keep_test = ~np.isnan(y_train).any(axis=1), ~np.isnan(y_test).any(axis=1)
+    x_train, y_train, x_test, y_test = x_train[keep_train], y_train[keep_train], x_test[keep_test], y_test[keep_test]
     log.info("ran CLASS %d times in %.0f s on %d processes", len(x_train) + len(x_test), seconds, s.processes)
     np.savez_compressed(runs / "training.npz", x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test,
                         model_seconds=seconds)  # fmt: skip

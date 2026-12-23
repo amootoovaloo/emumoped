@@ -60,7 +60,7 @@ def main() -> int:
     """Run the three chains and print their means and standard deviations."""
     enable_logging(everything=True, file=config.paths.log_file("kids450.sample"))
     s, runs = config.kids, config.paths.kids_runs
-    model = KiDSModel.read(config.paths.kids_data)
+    model = KiDSModel.read(config.paths.kids_data, config.kids.theory)
     compression = Compression.read(runs / "compression.npz")
     emulator = Emulator.read(runs / "emulator.npz")
     with np.load(runs / "best_fit.npz") as f:

@@ -21,8 +21,7 @@ from pathlib import Path
 import numpy as np
 from scipy.integrate import quad
 
-speed_of_light = 299792.458  # km/s
-hubble = 70.0  # km/s/Mpc
+from examples.constants import speed_of_light
 
 
 @dataclass
@@ -36,6 +35,7 @@ class JLAModel:
         design: The terms of the light curve, ``[1, h, -x1, c]`` for each supernova,
             so that the cheap part is ``design @ [M, delta_M, alpha, beta]``.
         best_fit: The maximum-likelihood point of the six parameters (from JLApp).
+        hubble: $H_0$ in km/s/Mpc; its value is absorbed by $M$.
     """
 
     redshift: np.ndarray
@@ -43,9 +43,10 @@ class JLAModel:
     covariance: np.ndarray
     design: np.ndarray
     best_fit: np.ndarray
+    hubble: float = 70.0
 
     @classmethod
-    def read(cls, folder: str | Path) -> "JLAModel":
+    def read(cls, folder: str | Path, hubble: float = 70.0) -> "JLAModel":
         """Read the data of a folder: light curves, covariance and best fit."""
         folder = Path(folder)
         with open(folder / "jla_lcparams.txt") as fh:
@@ -58,7 +59,7 @@ class JLAModel:
             covariance = f["covariance"]
         with np.load(folder / "jla_best_fit.npz") as f:
             best_fit = f["best_fit"]
-        return cls(col["zcmb"], col["mb"], covariance, design, best_fit)
+        return cls(col["zcmb"], col["mb"], covariance, design, best_fit, hubble)
 
     def distance_moduli(self, cosmology: np.ndarray) -> np.ndarray:
         r"""$5\log_{10}[d_L/10\,\mathrm{pc}]$ of every supernova, for $(\Omega_m, w_0)$: the slow part."""
@@ -68,7 +69,7 @@ class JLAModel:
             return 1.0 / np.sqrt(omega_m * (1 + z) ** 3 + (1 - omega_m) * (1 + z) ** (3 * (1 + w0)))
 
         comoving = np.array([quad(integrand, 0.0, z)[0] for z in self.redshift])
-        d_l = (1 + self.redshift) * speed_of_light / hubble * comoving  # Mpc
+        d_l = (1 + self.redshift) * speed_of_light / self.hubble * comoving  # Mpc
         return 5 * np.log10(d_l * 1e5)  # 1e5: Mpc in units of 10 pc
 
     def light_curve(self, nuisance: np.ndarray) -> np.ndarray:

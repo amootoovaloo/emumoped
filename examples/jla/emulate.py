@@ -37,7 +37,7 @@ def main() -> int:
     enable_logging(everything=True, file=config.paths.log_file("jla.emulate"))
     s, runs = config.jla, config.paths.jla_runs
     runs.mkdir(parents=True, exist_ok=True)
-    model = JLAModel.read(config.paths.jla_data)
+    model = JLAModel.read(config.paths.jla_data, config.jla.hubble)
 
     compression = Compression.build(model, model.data, model.covariance, model.best_fit, list(s.names), s.step)
     compression.info = {"data": "JLA (Betoule et al. 2014), 740 supernovae", "fiducial": "best fit of JLApp"}
