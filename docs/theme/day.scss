@@ -15,14 +15,12 @@ $code-block-border-left: #0f8f7e;
 $code-block-color: #1b1f1e;
 $border-color: #e4e2da;
 $footer-bg: #fbfaf6;
-$font-family-sans-serif: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-$headings-font-family: "Fraunces", Georgia, serif;
-$font-family-monospace: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+$font-family-sans-serif: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$headings-font-family: "Source Serif 4", Georgia, serif;
+$font-family-monospace: "Source Code Pro", ui-monospace, Menlo, monospace;
 $headings-font-weight: 600;
 
 /*-- scss:rules --*/
 :root { --em-joint: #d4860f; --em-a: #0f8f7e; --em-b: #e9a23b; --em-c: #d0475a; --em-d: #2f7ddb;
         --em-card: #ffffff; --em-glow: rgba(27, 31, 30, .07); --em-muted: #5b6462; }
 .navbar { border-bottom: 1px solid #e4e2da; }
-.em-steps a.compress { --step: #0f8f7e; } .em-steps a.emulate { --step: #d0871e; }
-.em-steps a.sample { --step: #d0475a; } .em-steps a.evidence { --step: #2f7ddb; }

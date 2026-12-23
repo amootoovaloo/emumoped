@@ -19,9 +19,9 @@ $code-block-border-left: #3fd5c4;
 $code-block-color: #ecf1ef;
 $border-color: #1e2727;
 $table-border-color: #1e2727;
-$font-family-sans-serif: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-$headings-font-family: "Fraunces", Georgia, serif;
-$font-family-monospace: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+$font-family-sans-serif: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$headings-font-family: "Source Serif 4", Georgia, serif;
+$font-family-monospace: "Source Code Pro", ui-monospace, Menlo, monospace;
 $headings-font-weight: 600;
 
 /*-- scss:rules --*/
@@ -29,5 +29,3 @@ $headings-font-weight: 600;
         --em-card: #111818; --em-glow: rgba(63, 213, 196, .12); --em-muted: #a8b3b0; }
 .navbar { border-bottom: 1px solid #1e2727; }
 .em-buttons a.primary { color: #0b0e0f !important; }
-.em-steps a.compress { --step: #3fd5c4; } .em-steps a.emulate { --step: #ffc46b; }
-.em-steps a.sample { --step: #ff7a8a; } .em-steps a.evidence { --step: #6fb3ff; }

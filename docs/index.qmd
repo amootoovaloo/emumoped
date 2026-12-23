@@ -8,8 +8,7 @@ body-classes: em-home
 ```{=html}
 <section class="em-hero">
   <img class="em-banner" src="assets/emumoped-banner.png" alt="emumoped">
-  <p class="em-lead">Gaussian Process emulators of MOPED-compressed data: parameter inference with an expensive
-    model, tens of times faster, with the Bayesian evidence from the chains.</p>
+  <p class="em-lead">Gaussian Process emulators of MOPED-compressed data</p>
   <nav class="em-buttons">
     <a class="primary" href="get-started.html">Get started</a>
     <a href="how-it-works.html">How it works</a>
@@ -18,23 +17,6 @@ body-classes: em-home
   </nav>
 </section>
 
-<h2 class="em-section-title">Watch it learn</h2>
-<p class="em-section-lead">One MOPED coefficient of the JLA supernovae, as a function of Ω<sub>m</sub>. With a few runs
-  of the exact model, the Gaussian Process already follows it, and says how sure it is.</p>
-<div id="em-demo" class="em-demo"><p class="em-section-lead">Loading the figure…</p></div>
-<script type="module">
-  const host = document.getElementById("em-demo");
-  try {
-    const { mount } = await import(new URL("assets/demo.js", document.baseURI));
-    await mount(host, new URL("assets", document.baseURI).href);
-  } catch (error) {
-    console.warn("The figure could not start.", error);
-    host.innerHTML = '<p class="em-section-lead">The figure could not be loaded.</p>';
-  }
-</script>
-
-<h2 class="em-section-title">In four steps</h2>
-<p class="em-section-lead">The method of Mootoovaloo et al. (2020).</p>
 <nav class="em-steps">
   <a class="compress" href="how-it-works.html#compression"><strong>Compress</strong>
     <span>MOPED turns the data into one number per parameter, of unit variance, losing nothing at the best fit.</span></a>

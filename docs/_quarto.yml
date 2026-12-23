@@ -55,6 +55,11 @@ format:
       dark: [cosmo, theme/night.scss]
     respect-user-color-scheme: false   # light first; dark a click away
     css: theme/site.css
+    grid:
+      sidebar-width: 250px
+      body-width: 960px
+      margin-width: 250px
+      gutter-width: 2rem
     include-after-body: theme/interactive.html
     toc: true
     toc-depth: 3
