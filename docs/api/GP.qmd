@@ -1,0 +1,183 @@
+---
+title: "GP"
+pagetitle: "GP · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.GP`]{.em-path}
+
+```python
+GP(
+    x: np.ndarray,
+    y: np.ndarray,
+    log_amplitude: float,
+    log_scales: np.ndarray,
+    log_noise: float,
+    shift: np.ndarray,
+    whitening: np.ndarray,
+    transform: str = 'none',
+    scale: float = 1.0,
+    mean: str = 'constant',
+    coefficients: np.ndarray = (lambda: np.zeros(1))(),
+    residual_std: float = 1.0,
+    info: dict = dict(),
+)
+```
+
+A trained Gaussian Process for one output. Train one with `fit_gp`.
+
+
+### <span class="em-kind em-attr">attr</span> x {#x}
+
+[`np.ndarray`]{.em-ptype}
+
+Training inputs, of shape `(n, d)`.
+
+
+### <span class="em-kind em-attr">attr</span> y {#y}
+
+[`np.ndarray`]{.em-ptype}
+
+Training outputs, of shape `(n,)`.
+
+
+### <span class="em-kind em-attr">attr</span> log_amplitude {#log_amplitude}
+
+[`float`]{.em-ptype}
+
+$\ln \sigma_f$.
+
+
+### <span class="em-kind em-attr">attr</span> log_scales {#log_scales}
+
+[`np.ndarray`]{.em-ptype}
+
+$\ln \ell_i$, of shape `(d,)`.
+
+
+### <span class="em-kind em-attr">attr</span> log_noise {#log_noise}
+
+[`float`]{.em-ptype}
+
+$\ln \sigma_n$.
+
+
+### <span class="em-kind em-attr">attr</span> shift {#shift}
+
+[`np.ndarray`]{.em-ptype}
+
+Mean of the training inputs.
+
+
+### <span class="em-kind em-attr">attr</span> whitening {#whitening}
+
+[`np.ndarray`]{.em-ptype}
+
+The matrix $\mathbf{W}$ that whitens the inputs.
+
+
+### <span class="em-kind em-attr">attr</span> transform {#transform}
+
+[`str`]{.em-ptype}
+
+`"none"`, `"log"` or `"arcsinh"`.
+
+
+### <span class="em-kind em-attr">attr</span> scale {#scale}
+
+[`float`]{.em-ptype}
+
+The scale $s$ of `"arcsinh"` (1 otherwise).
+
+
+### <span class="em-kind em-attr">attr</span> mean {#mean}
+
+[`str`]{.em-ptype}
+
+Degree of the polynomial mean function: `"constant"`, `"linear"` or `"quadratic"`.
+
+
+### <span class="em-kind em-attr">attr</span> coefficients {#coefficients}
+
+[`np.ndarray`]{.em-ptype}
+
+The coefficients of the mean function.
+
+
+### <span class="em-kind em-attr">attr</span> residual_std {#residual_std}
+
+[`float`]{.em-ptype}
+
+Standard deviation of $t$ minus the mean function, which standardises it.
+
+
+### <span class="em-kind em-attr">attr</span> info {#info}
+
+[`dict`]{.em-ptype}
+
+The settings and the result of the training.
+
+
+### <span class="em-kind em-prop">prop</span> n_dim {#n_dim}
+
+Number of inputs.
+
+
+### <span class="em-kind em-meth">meth</span> whiten {#whiten}
+
+```python
+whiten(x)
+```
+
+Whitened inputs; NumPy or JAX arrays of shape `(n, d)`.
+
+
+### <span class="em-kind em-meth">meth</span> residuals {#residuals}
+
+```python
+residuals() -> np.ndarray
+```
+
+The standardised training outputs $z$ that the GP models.
+
+
+### <span class="em-kind em-prop">prop</span> jax_predict {#jax_predict}
+
+Mean and variance as a pure JAX function of the inputs.
+
+The function takes one point of shape `(d,)`, or points of shape `(n, d)`,
+and returns the mean and the variance in the units of `y` (scalars, or arrays
+of shape `(n,)`). It can be jitted, vmapped and differentiated.
+
+
+### <span class="em-kind em-meth">meth</span> predict {#predict}
+
+```python
+predict(x: ArrayLike) -> tuple[np.ndarray | float, np.ndarray | float]
+```
+
+Mean and variance of the output, in double precision.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`x`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+One point of shape `(d,)`, or points of shape `(n, d)`.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`tuple[np.ndarray | float, np.ndarray | float]`]{.em-ptype}
+
+The mean and the variance: floats for one point, otherwise arrays of shape `(n,)`.
+:::
+
+:::

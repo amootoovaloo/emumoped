@@ -1,0 +1,28 @@
+/*-- scss:defaults --*/
+// night: teal, amber and rose on ink
+$body-bg: #07090b;
+$body-color: #ecf2f1;
+$body-secondary: #a5b4b1;
+$nav-tabs-link-active-color: #ecf2f1;
+$nav-tabs-link-active-bg: transparent;
+$primary: #3fd5c4;
+$secondary: #161d1d;
+$link-color: #ffc46b;
+$navbar-bg: #07090b;
+$navbar-fg: #ecf2f1;
+$footer-bg: #07090b;
+$code-bg: #121a1a;
+$code-color: #7fe3d6;
+$code-block-bg: #0c1212;
+$code-block-border-left: #3fd5c4;
+$code-block-color: #ecf2f1;
+$border-color: #1c2626;
+$table-border-color: #1c2626;
+$font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$headings-font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+$font-family-monospace: "JetBrains Mono", ui-monospace, Menlo, monospace;
+$headings-font-weight: 600;
+
+/*-- scss:rules --*/
+:root { --em-joint: #ffc46b; --em-a: #3fd5c4; --em-b: #ffc46b; --em-c: #ff7a8a; --em-d: #6fb3ff;
+        --em-card: #0c1212; --em-glow: rgba(63, 213, 196, .16); --em-muted: #a5b4b1; }

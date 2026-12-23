@@ -1,0 +1,71 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+    - "examples/*.qmd"
+    - "api/*.qmd"
+  resources:
+    - assets/
+
+execute:
+  freeze: auto   # re-run a page only when it changes; CI renders from scratch
+
+website:
+  title: "emumoped"
+  site-url: "https://amootoovaloo.github.io/emumoped/"
+  repo-url: "https://github.com/amootoovaloo/emumoped"
+  page-navigation: true
+  back-to-top-navigation: true
+  search:
+    location: navbar
+    type: overlay
+  navbar:
+    title: "emumoped"
+    background: primary
+    left:
+      - text: Get started
+        href: get-started.qmd
+      - text: How it works
+        href: how-it-works.qmd
+      - text: Examples
+        href: examples/jla.qmd
+      - text: API
+        href: api/index.qmd
+    right:
+      - icon: github
+        href: "https://github.com/amootoovaloo/emumoped"
+        aria-label: GitHub
+  sidebar:
+    - id: examples
+      title: Examples
+      contents:
+        - examples/jla.qmd
+  page-footer:
+    left: "© 2020–2026 Arrykrishna Mootoovaloo"
+    right: "[Paper](https://arxiv.org/abs/2005.06551) · [Citation](/citation.qmd)"
+
+format:
+  html:
+    theme:
+      light: [cosmo, theme/day.scss]
+      dark: [cosmo, theme/night.scss]
+    respect-user-color-scheme: true
+    css: theme/site.css
+    include-after-body: theme/interactive.html
+    toc: true
+    toc-depth: 3
+    code-copy: true
+    code-overflow: scroll
+    code-block-bg: true
+    highlight-style:
+      light: github
+      dark: github-dark
+    html-math-method: katex
+    fig-responsive: true
+    fig-format: retina
+    smooth-scroll: true
+    link-external-newwindow: true
+
+metadata-files:
+  - api/_sidebar.yml

@@ -1,0 +1,51 @@
+---
+title: "log_likelihood"
+pagetitle: "log_likelihood · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.log_likelihood`]{.em-path}
+
+```python
+log_likelihood(data, mean, variance = None)
+```
+
+Log-likelihood of compressed data, up to a constant; NumPy or JAX arrays.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`data`]{.em-pname}
+
+The compressed data, of shape `(p,)`.
+:::
+
+::: {.em-param}
+[`mean`]{.em-pname}
+
+The model of them, of shape `(p,)` or `(n, p)`.
+:::
+
+::: {.em-param}
+[`variance`]{.em-pname} [`= None`]{.em-pdefault}
+
+The variance of the model (of an emulator), of the same shape as
+`mean`; or its covariance, of shape `(p, p)` or `(n, p, p)`; or `None`
+for an exact model or the mean of an emulator alone.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+
+
+A scalar, or an array of shape `(n,)`.
+:::
+
+:::

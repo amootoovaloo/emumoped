@@ -1,0 +1,53 @@
+<script>
+// Small touches for every page: sortable tables, and the filter of the API index.
+document.addEventListener("DOMContentLoaded", () => {
+  // tables: click a header to sort by it, again to reverse
+  const value = (cell) => {
+    const text = cell.textContent.replace(/[,\s]/g, "");
+    const number = parseFloat(text.replace(/^[^\d.+-]+/, ""));
+    return Number.isFinite(number) && /\d/.test(text) ? number : cell.textContent.trim().toLowerCase();
+  };
+  document.querySelectorAll("main table.table").forEach((table) => {
+    const body = table.tBodies[0];
+    if (!table.tHead || !body || body.rows.length < 4) return;
+    table.classList.add("em-sortable");
+    [...table.tHead.rows[0].cells].forEach((th, col) => {
+      if (!th.textContent.trim()) return;
+      th.tabIndex = 0;
+      th.title = "Sort";
+      const sort = () => {
+        const up = th.dataset.sort !== "up";
+        table.tHead.querySelectorAll("th").forEach((h) => delete h.dataset.sort);
+        th.dataset.sort = up ? "up" : "down";
+        const rows = [...body.rows].sort((a, b) => {
+          const x = value(a.cells[col]), y = value(b.cells[col]);
+          return (x > y ? 1 : x < y ? -1 : 0) * (up ? 1 : -1);
+        });
+        body.append(...rows);
+      };
+      th.addEventListener("click", sort);
+      th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sort(); } });
+    });
+  });
+
+  // API index: filter the entries as one types
+  const input = document.querySelector(".em-filter input");
+  if (input) {
+    const entries = [...document.querySelectorAll(".em-api-list a")];
+    const count = document.querySelector(".em-filter .em-count");
+    const update = () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      for (const a of entries) {
+        const hit = !q || a.textContent.toLowerCase().includes(q);
+        a.hidden = !hit;
+        shown += hit;
+      }
+      document.querySelectorAll(".em-api-group").forEach((g) => { g.hidden = !g.querySelector(".em-api-list a:not([hidden])"); });
+      if (count) count.textContent = q ? `${shown} of ${entries.length}` : `${entries.length} entries`;
+    };
+    input.addEventListener("input", update);
+    update();
+  }
+});
+</script>

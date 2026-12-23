@@ -1,0 +1,69 @@
+---
+title: "fit_gp"
+pagetitle: "fit_gp · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.fit_gp`]{.em-path}
+
+```python
+fit_gp(x: ArrayLike, y: ArrayLike, settings: GPSettings = GPSettings()) -> GP
+```
+
+Train a Gaussian Process on one output.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`x`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+Training inputs, of shape `(n, d)`.
+:::
+
+::: {.em-param}
+[`y`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+Training outputs, of shape `(n,)`.
+:::
+
+::: {.em-param}
+[`settings`]{.em-pname} [`GPSettings`]{.em-ptype} [`= GPSettings()`]{.em-pdefault}
+
+Transform, mean function, restarts, bounds and noise.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`GP`]{.em-ptype}
+
+The trained GP, with the best of the restarts.
+:::
+
+:::
+
+
+::: {.em-params}
+[Raises]{.em-params-title}
+
+::: {.em-param}
+[`ValueError`]{.em-ptype}
+
+If `transform="log"` and an output is not positive.
+:::
+
+:::
+
+
+::: {.callout-tip title="Example"}
+```python
+gp = emumoped.fit_gp(points, values, emumoped.GPSettings(mean="linear", restarts=10))
+mean, variance = gp.predict([0.3, -1.0])
+```
+:::

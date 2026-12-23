@@ -1,0 +1,23 @@
+/*-- scss:defaults --*/
+// day: teal, amber and rose of the figures, on a light page
+$body-bg: #fbfcfc;
+$body-color: #14201f;
+$body-secondary: #4a5a58;
+$primary: #0f8f7e;
+$link-color: #b5651d;
+$navbar-bg: #07090b;
+$navbar-fg: #f1f5f4;
+$code-bg: #e9f4f2;
+$code-color: #0b6f62;
+$code-block-bg: #f1f7f6;
+$code-block-border-left: #0f8f7e;
+$code-block-color: #14201f;
+$border-color: #dde8e6;
+$font-family-sans-serif: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$headings-font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+$font-family-monospace: "JetBrains Mono", ui-monospace, Menlo, monospace;
+$headings-font-weight: 600;
+
+/*-- scss:rules --*/
+:root { --em-joint: #d4860f; --em-a: #0f8f7e; --em-b: #e09422; --em-c: #c9414f; --em-d: #2f7ddb;
+        --em-card: #ffffff; --em-glow: rgba(15, 143, 126, .14); --em-muted: #4a5a58; }

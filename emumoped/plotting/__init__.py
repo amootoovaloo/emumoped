@@ -11,6 +11,8 @@ teal, then amber and rose for further sets of samples. Colours and labels are in
 `PlotSettings`; ``plot_settings`` holds the default ones.
 """
 
+import contextlib
+import io
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -152,14 +154,15 @@ def triangle(
 
     def samples(c: Chain) -> MCSamples:
         idx = [c.names.index(n) for n in names]
-        return MCSamples(
-            samples=c.samples[:, idx],
-            names=names,
-            labels=[plot_settings.labels.get(n, n) for n in names],
-            label=c.label,
-            ranges={n: r for n, r in (ranges or {}).items() if n in names},
-            settings={"smooth_scale_2D": 0.4, "smooth_scale_1D": 0.4},
-        )
+        with contextlib.redirect_stdout(io.StringIO()):  # getdist prints "Removed no burn in"
+            return MCSamples(
+                samples=c.samples[:, idx],
+                names=names,
+                labels=[plot_settings.labels.get(n, n) for n in names],
+                label=c.label,
+                ranges={n: r for n, r in (ranges or {}).items() if n in names},
+                settings={"smooth_scale_2D": 0.4, "smooth_scale_1D": 0.4},
+            )
 
     # the reference is drawn last, so that its dashed lines lie on top
     ordered = list(others) + ([reference] if reference is not None else [])
@@ -177,16 +180,19 @@ def triangle(
     g.settings.solid_contour_palefactor = 0.2 if dark else 0.55
     g.settings.linewidth_contour = 1.1
     g.settings.linewidth = 1.4
-    g.triangle_plot(
-        [samples(c) for c in ordered],
-        filled=filled,
-        contour_colors=colors,
-        contour_ls=styles,
-        contour_lws=[1.2] * len(ordered),
-        line_args=[{"color": c, "ls": s, "lw": 1.4, "zorder": 3 + i} for i, (c, s) in enumerate(zip(colors, styles))],
-        legend_labels=[c.label for c in sets],
-        legend_loc="upper right",
-    )
+    with contextlib.redirect_stdout(io.StringIO()):  # getdist prints as it smooths
+        g.triangle_plot(
+            [samples(c) for c in ordered],
+            filled=filled,
+            contour_colors=colors,
+            contour_ls=styles,
+            contour_lws=[1.2] * len(ordered),
+            line_args=[
+                {"color": c, "ls": s, "lw": 1.4, "zorder": 3 + i} for i, (c, s) in enumerate(zip(colors, styles))
+            ],
+            legend_labels=[c.label for c in sets],
+            legend_loc="upper right",
+        )
     if reference is not None and g.legend is not None:  # legend in the order given: reference first
         handles = g.legend.legend_handles
         g.legend.remove()

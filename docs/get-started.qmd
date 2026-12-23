@@ -1,0 +1,98 @@
+---
+title: "Get started"
+jupyter: python3
+---
+
+## Install
+
+```bash
+pip install git+https://github.com/amootoovaloo/emumoped
+```
+
+emumoped needs Python 3.11 or later, and NumPy, SciPy, JAX, emcee and rich. Figures need
+`emumoped[plots]` (matplotlib and getdist); the KiDS-450 example needs `emumoped[kids]` (CLASS).
+
+## The whole method, on a small problem
+
+Fifty noisy points of $\mu(x) = a \sin(kx) + c$, a made-up experiment with both kinds of
+parameter of the real examples. Pretend that $a \sin(kx)$ is expensive: it is emulated, as the
+distances of JLA or CLASS for KiDS-450. The offset $c$ enters linearly, so it is compressed
+exactly, as the light-curve terms of JLA. The values are only illustrative: the data are
+simulated at $a = 1.2$, $k = 2$ (about one oscillation over $0 \le x \le 3$, so that $k$ is well
+constrained) and $c = 0.3$, with noise of standard deviation 0.1.
+
+```{python}
+import numpy as np
+import emumoped
+
+x = np.linspace(0, 3, 50)
+sigma = 0.1
+truth = np.array([1.2, 2.0, 0.3])  # a, k, c
+
+
+def expensive(theta):  # a sin(k x)
+    return theta[0] * np.sin(theta[1] * x)
+
+
+def model(theta):
+    return expensive(theta[:2]) + theta[2]
+
+
+rng = np.random.default_rng(1)
+data = model(truth) + sigma * rng.standard_normal(len(x))
+covariance = sigma**2 * np.eye(len(x))
+```
+
+**1. Compress.** MOPED gives one number per parameter, of unit variance, at a point near the
+best fit:
+
+```{python}
+compression = emumoped.Compression.build(model, data, covariance, truth, ["a", "k", "c"])
+compression.data
+```
+
+**2. Emulate.** Run the expensive part on a Latin hypercube, compress it, and train one GP
+per compressed number:
+
+```{python}
+bounds = [(0.5, 2.0), (1.0, 3.0)]
+points = emumoped.latin_hypercube(200, bounds)
+outputs = compression.compress(np.array([expensive(p) for p in points]))
+emulator = emumoped.Emulator.fit(points, outputs, ["a", "k"], emumoped.GPSettings(mean="quadratic"))
+emulator
+```
+
+**3. Sample.** The same prior and compressed likelihood, with the exact model and with the
+emulator (marginalising over its uncertainty). The offset is compressed exactly:
+
+```{python}
+prior = emumoped.Prior({"a": ("uniform", 0.5, 2.0), "k": ("uniform", 1.0, 3.0), "c": ("normal", 0.0, 1.0)})
+cheap = compression.compress(np.ones(len(x)))  # the compressed offset per unit of c
+
+
+def exact(theta):
+    return compression.compress(np.array([model(t) for t in theta])), None
+
+
+def emulated(theta):
+    mean, variance = emulator.predict(theta[:, :2])
+    return mean + theta[:, 2:] * cheap, variance
+
+
+settings = emumoped.SamplerSettings(steps=3000, walkers=16)
+chains = {
+    name: emumoped.sample(emumoped.Posterior(prior, compression.data, f, name), truth, settings)
+    for name, f in (("exact model", exact), ("emulator", emulated))
+}
+{name: np.round(c.mean(), 4) for name, c in chains.items()}
+```
+
+**4. The evidence**, from each chain (MCEvidence), with the constant of the likelihood:
+
+```{python}
+{name: round(emumoped.log_evidence(c.samples[::5], c.log_prob[::5] - 1.5 * np.log(2 * np.pi)).value, 3)
+ for name, c in chains.items()}
+```
+
+The emulator agrees with the exact model. [How it works](how-it-works.qmd) explains each
+step; the [examples](examples/jla.qmd) apply them to real data.

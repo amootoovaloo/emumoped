@@ -1,0 +1,27 @@
+---
+title: ""
+toc: false
+page-layout: full
+back-to-top-navigation: false
+body-classes: em-cover
+---
+
+```{=html}
+<section class="em-landing">
+  <div class="em-aurora"></div>
+  <div class="em-left">
+    <div class="em-brand" role="heading" aria-level="1"><span>emumoped</span></div>
+    <p class="em-tagline">Gaussian Process emulators of MOPED-compressed data: parameter inference with an expensive model, tens of times faster, and the Bayesian evidence from the chains.</p>
+    <nav class="em-pills">
+      <a class="primary" href="get-started.html">Get started</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="examples/jla.html">Examples</a>
+      <a href="api/index.html">API</a>
+    </nav>
+  </div>
+  <div class="em-right">
+    <img class="em-cover-figure" src="assets/cover.png" alt="The posterior of Omega_m and w0 of the JLA supernovae: the emulator (filled) on the exact model (dashed)">
+    <p class="em-cover-caption">JLA supernovae: the emulator (filled) on the exact model (dashed), about 40 times faster.</p>
+  </div>
+</section>
+```

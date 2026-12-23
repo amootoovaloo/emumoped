@@ -1,0 +1,7 @@
+{
+  "training_points": 300,
+  "test_points": 100,
+  "model_seconds": 7.6412663334049284,
+  "mean": "quadratic",
+  "largest_test_error": 0.0007686831813771278
+}

@@ -1,0 +1,60 @@
+---
+title: "latin_hypercube"
+pagetitle: "latin_hypercube · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.latin_hypercube`]{.em-path}
+
+```python
+latin_hypercube(n: int, bounds: ArrayLike, seed: int | None = 0) -> np.ndarray
+```
+
+Points of a Latin hypercube, spread to fill the box.
+
+Each parameter's range is cut into `n` equal slices with one point in each, and the
+points are then rearranged to lower their centred discrepancy, so that they also
+fill the space between the axes.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`n`]{.em-pname} [`int`]{.em-ptype}
+
+Number of points.
+:::
+
+::: {.em-param}
+[`bounds`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+Lowest and highest value of each parameter, of shape `(n_dim, 2)`.
+:::
+
+::: {.em-param}
+[`seed`]{.em-pname} [`int | None`]{.em-ptype} [`= 0`]{.em-pdefault}
+
+Seed of the random numbers.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`np.ndarray`]{.em-ptype}
+
+The points, of shape `(n, n_dim)`.
+:::
+
+:::
+
+
+::: {.callout-tip title="Example"}
+```python
+points = emumoped.latin_hypercube(300, [[0.0, 0.6], [-1.5, 0.0]])
+```
+:::

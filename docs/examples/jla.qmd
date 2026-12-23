@@ -1,0 +1,103 @@
+---
+title: "JLA supernovae"
+jupyter: python3
+---
+
+The apparent magnitudes of the 740 type Ia supernovae of JLA (Betoule et al. 2014), with six
+parameters: $\Omega_m$ and $w_0$, which set the distances, and the four parameters of the light
+curves, $M$, $\Delta_M$, $\alpha$ and $\beta$. One integral per supernova makes the distances the
+slow part:
+
+$$
+m_{B,i} = 5\log_{10}\frac{d_L(z_i; \Omega_m, w_0)}{10\,\mathrm{pc}} + M + \Delta_M h_i - \alpha x_{1,i} + \beta c_i.
+$$
+
+The light-curve terms are linear in their parameters, so they are compressed once, exactly.
+Only the six MOPED coefficients of the distances, as functions of $(\Omega_m, w_0)$, are emulated.
+
+```{python}
+#| echo: false
+import sys
+
+sys.path.insert(0, "../..")  # the repository, for the settings of the examples
+import json
+import numpy as np
+import emumoped
+from emumoped.plotting import light_and_dark, triangle
+from examples.config import config
+
+chains = {n: emumoped.Chain.read(f"../data/jla/{n}.npz") for n in ("simulator", "emulator_mean", "emulator_marginal")}
+summary = json.loads(open("../data/jla/summary.json").read())
+```
+
+## The emulator
+
+```{python}
+#| echo: false
+#| output: asis
+print(f"Trained on {summary['training_points']} runs of the distances on a Latin hypercube of $(\\Omega_m, w_0)$, "
+      f"checked on {summary['test_points']} others. With a {summary['mean']} mean function, the largest error on "
+      f"the test points is **{100 * summary['largest_test_error']:.2f}% of the noise** of the compressed data.")
+```
+
+## The posterior
+
+Three chains of emcee, with the same compressed likelihood: the exact model, the mean of the
+emulator, and the emulator with its uncertainty marginalised.
+
+```{python}
+#| echo: false
+#| output: asis
+names = chains["simulator"].names
+labels = {"omega_m": "$\\Omega_m$", "w0": "$w_0$", "M": "$M$", "delta_M": "$\\Delta_M$",
+          "alpha": "$\\alpha$", "beta": "$\\beta$"}
+exact = chains["simulator"]
+rows = ["| | Exact model | Emulator, mean | Emulator, marginalised |", "|---|--:|--:|--:|"]
+for i, n in enumerate(names):
+    cells = [f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
+    for name in ("emulator_mean", "emulator_marginal"):
+        c = chains[name]
+        cells.append(f"{c.mean()[i]:.4f} ± {c.std()[i]:.4f} ({(c.mean()[i] - exact.mean()[i]) / exact.std()[i]:+.2f}σ)")
+    rows.append(f"| {labels[n]} | " + " | ".join(cells) + " |")
+print("\n".join(rows))
+```
+
+```{python}
+#| echo: false
+#| renderings: [light, dark]
+exact.label, chains["emulator_marginal"].label = "exact model", "emulator"
+light_and_dark(lambda: triangle(exact, [chains["emulator_marginal"]], width=6.5,
+                                ranges=emumoped.Prior(config.jla.prior).ranges()))
+```
+
+## Speed and evidence
+
+```{python}
+#| echo: false
+#| output: asis
+p = len(names)
+rows = ["| | Time per evaluation | $\\ln Z$ (MCEvidence) |", "|---|--:|--:|"]
+for name, label in (("simulator", "Exact model"), ("emulator_mean", "Emulator, mean"),
+                    ("emulator_marginal", "Emulator, marginalised")):
+    c = chains[name]
+    s = c.info["settings"]
+    ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
+    z = emumoped.log_evidence(c.samples[::2], c.log_prob[::2] - 0.5 * p * np.log(2 * np.pi), split=True)
+    rows.append(f"| {label} | {ms:.2f} ms | {z.value:.2f} |")
+print("\n".join(rows))
+```
+
+The evidence of the three agrees within the noise of the estimator, about 0.1 to 0.2 for chains
+of this length. The emulator's marginalised uncertainty changes nothing here: its error is far
+below the noise.
+
+## Run it
+
+```bash
+uv run python -m examples.jla.emulate     # best fit, MOPED, the emulator
+uv run python -m examples.jla.sample      # the three chains
+uv run python -m examples.jla.evidence    # their evidence
+uv run python -m examples.jla.plot        # the triangle plot
+```
+
+The settings are in `examples/config.py` (`config.jla`).

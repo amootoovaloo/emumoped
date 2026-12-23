@@ -1,0 +1,83 @@
+---
+title: "sample"
+pagetitle: "sample · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.sample`]{.em-path}
+
+```python
+sample(
+    posterior: Posterior | Callable,
+    start: ArrayLike,
+    settings: SamplerSettings = SamplerSettings(),
+    names: list[str] | None = None,
+    scale: ArrayLike | None = None,
+    progress: bool = False,
+) -> Chain
+```
+
+Sample a posterior with emcee, all walkers at once.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`posterior`]{.em-pname} [`Posterior | Callable`]{.em-ptype}
+
+A `Posterior`, or a function of points of shape `(n, p)` returning
+their log-posterior.
+:::
+
+::: {.em-param}
+[`start`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+The centre of the ball the walkers start in, usually the best fit.
+:::
+
+::: {.em-param}
+[`settings`]{.em-pname} [`SamplerSettings`]{.em-ptype} [`= SamplerSettings()`]{.em-pdefault}
+
+Steps, walkers, burn-in, spread and seed.
+:::
+
+::: {.em-param}
+[`names`]{.em-pname} [`list[str] | None`]{.em-ptype} [`= None`]{.em-pdefault}
+
+Names of the parameters (taken from the prior of a `Posterior`).
+:::
+
+::: {.em-param}
+[`scale`]{.em-pname} [`ArrayLike | None`]{.em-ptype} [`= None`]{.em-pdefault}
+
+Scale of each parameter for the starting ball (from the prior of a
+`Posterior`; 1 otherwise).
+:::
+
+::: {.em-param}
+[`progress`]{.em-pname} [`bool`]{.em-ptype} [`= False`]{.em-pdefault}
+
+Whether to show the progress bar of emcee.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`Chain`]{.em-ptype}
+
+The samples after burn-in, with their log-posterior.
+:::
+
+:::
+
+
+::: {.callout-tip title="Example"}
+```python
+chain = emumoped.sample(posterior, start=best_fit, settings=emumoped.SamplerSettings(steps=3000))
+```
+:::

@@ -1,0 +1,45 @@
+website:
+  sidebar:
+    - id: api
+      title: API
+      contents:
+        - section: Compression
+          contents:
+            - text: Compression
+              href: api/Compression.qmd
+            - text: moped_vectors
+              href: api/moped_vectors.qmd
+        - section: Emulators
+          contents:
+            - text: latin_hypercube
+              href: api/latin_hypercube.qmd
+            - text: fit_gp
+              href: api/fit_gp.qmd
+            - text: GP
+              href: api/GP.qmd
+            - text: Emulator
+              href: api/Emulator.qmd
+        - section: Inference
+          contents:
+            - text: Prior
+              href: api/Prior.qmd
+            - text: Posterior
+              href: api/Posterior.qmd
+            - text: log_likelihood
+              href: api/log_likelihood.qmd
+            - text: sample
+              href: api/sample.qmd
+            - text: Chain
+              href: api/Chain.qmd
+        - section: Evidence
+          contents:
+            - text: log_evidence
+              href: api/log_evidence.qmd
+            - text: Evidence
+              href: api/Evidence.qmd
+        - section: Settings
+          contents:
+            - text: GPSettings
+              href: api/GPSettings.qmd
+            - text: SamplerSettings
+              href: api/SamplerSettings.qmd

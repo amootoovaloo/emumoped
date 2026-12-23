@@ -1,0 +1,102 @@
+---
+title: "GPSettings"
+pagetitle: "GPSettings · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.GPSettings`]{.em-path}
+
+```python
+GPSettings(
+    restarts: int = 5,
+    bounds: tuple[float, float] = (-3.0, 5.0),
+    log_noise: float = -10.0,
+    transform: str = 'none',
+    mean: str = 'constant',
+    max_iterations: int = 1000,
+    seed: int = 0,
+)
+```
+
+How a Gaussian Process is trained.
+
+The kernel is a squared exponential with one length scale per input,
+$k(\mathbf{x}, \mathbf{x}') = \sigma_f^2 \exp[-\tfrac{1}{2} \sum_i (x_i - x'_i)^2 / \ell_i^2]$,
+on inputs whitened with the covariance of the training points. The output is
+transformed, a polynomial mean function is fitted to it, and the GP models the
+rest, standardised. The hyperparameters $\ln \sigma_f$ and $\ln \ell_i$ maximise
+the marginal likelihood, from `restarts` random starts inside `bounds`.
+
+
+### <span class="em-kind em-attr">attr</span> transform {#transform}
+
+[`str`]{.em-ptype}
+
+`"none"` for outputs of either sign, such as MOPED coefficients;
+`"log"` for positive outputs over orders of magnitude, such as band powers;
+`"arcsinh"` for a logarithm that keeps the sign.
+
+
+### <span class="em-kind em-attr">attr</span> mean {#mean}
+
+[`str`]{.em-ptype}
+
+The mean function, a polynomial in the whitened inputs: `"constant"`,
+`"linear"` or `"quadratic"`. The GP models what it leaves, which is
+smaller and smoother, and extrapolates along it.
+
+
+### <span class="em-kind em-attr">attr</span> restarts {#restarts}
+
+[`int`]{.em-ptype}
+
+Number of random starting points of the optimiser.
+
+
+### <span class="em-kind em-attr">attr</span> bounds {#bounds}
+
+[`tuple[float, float]`]{.em-ptype}
+
+Smallest and largest value of each log-hyperparameter.
+
+
+### <span class="em-kind em-attr">attr</span> log_noise {#log_noise}
+
+[`float`]{.em-ptype}
+
+Logarithm of the standard deviation of the noise, a jitter on the
+standardised outputs that keeps the matrix well conditioned; not in the
+predictions. It also smooths: keep it small for a deterministic model, whose
+emulator must be accurate to much less than the noise of the data.
+
+
+### <span class="em-kind em-attr">attr</span> max_iterations {#max_iterations}
+
+[`int`]{.em-ptype}
+
+Largest number of iterations of each optimisation.
+
+
+### <span class="em-kind em-attr">attr</span> seed {#seed}
+
+[`int`]{.em-ptype}
+
+Seed of the starting points.
+
+
+### <span class="em-kind em-meth">meth</span> to_dict {#to_dict}
+
+```python
+to_dict() -> dict
+```
+
+Settings as a dictionary of plain values.
+
+
+### <span class="em-kind em-meth">meth</span> from_dict {#from_dict}
+
+```python
+from_dict(values: dict) -> GPSettings
+```
+
+Settings from a dictionary, with defaults for the names left out.

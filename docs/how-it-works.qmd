@@ -1,0 +1,80 @@
+---
+title: "How it works"
+---
+
+The method of [Mootoovaloo et al. (2020)](https://arxiv.org/abs/2005.06551), in four steps.
+
+## Compression
+
+For data $\mathbf{x}$ with covariance $\mathbf{C}$ and a model $\boldsymbol{\mu}(\boldsymbol{\theta})$ of
+$p$ parameters, MOPED (Heavens, Jimenez and Lahav 2000) builds $p$ vectors from the gradients
+$\mathbf{g}_\alpha = \partial\boldsymbol{\mu}/\partial\theta_\alpha$ at a fiducial point $\boldsymbol{\theta}_0$,
+one after the other,
+
+$$
+\mathbf{b}_\alpha = \frac{\mathbf{C}^{-1}\mathbf{g}_\alpha - \sum_{\beta<\alpha}(\mathbf{g}_\alpha^\top\mathbf{b}_\beta)\,\mathbf{b}_\beta}
+{\sqrt{\mathbf{g}_\alpha^\top\mathbf{C}^{-1}\mathbf{g}_\alpha - \sum_{\beta<\alpha}(\mathbf{g}_\alpha^\top\mathbf{b}_\beta)^2}},
+$$
+
+so that $\mathbf{b}_\alpha^\top\mathbf{C}\,\mathbf{b}_\beta = \delta_{\alpha\beta}$. The compressed data
+$y_\alpha = \mathbf{b}_\alpha^\top\mathbf{x}$ are independent, with unit variance, and the Fisher
+matrix at $\boldsymbol{\theta}_0$ is unchanged. The examples take $\boldsymbol{\theta}_0$ at the best fit,
+found with the full likelihood. `emumoped.Compression.build` checks that
+$\mathbf{b}\mathbf{C}\mathbf{b}^\top = \mathbf{I}$ (to $10^{-14}$ for JLA).
+
+## Emulation
+
+The expensive part of the model is run on a Latin hypercube over the prior, and each output
+is emulated with a Gaussian Process. Before the GP:
+
+* **the inputs are whitened** with the mean and covariance of the training points, so that one
+  length scale per direction is enough;
+* **the output is transformed**: kept as it is (`"none"`, for numbers of either sign such as
+  MOPED coefficients), its log (`"log"`, for positive numbers over orders of magnitude such
+  as band powers), or $\operatorname{arcsinh}(y/s)$, a log that keeps the sign;
+* **a mean function**, a constant, linear or quadratic polynomial in the inputs, is fitted
+  by least squares. The GP models what it leaves, which is smaller and smoother, and
+  extrapolates along it.
+
+The kernel is a squared exponential with one length scale per input; its hyperparameters
+maximise the marginal likelihood, with its exact gradient from JAX, from several random
+starts. A small jitter keeps the matrix well conditioned.
+
+**How accurate is enough?** The compressed data have unit variance, so the error of the
+emulator is best measured as a **percentage of the noise**: 10% of the noise shifts the
+posterior by about $0.1\sigma$ at most. The examples measure it on test points that the GP has
+not seen, and choose the mean function by it.
+
+## Inference
+
+The likelihood of the compressed data, marginalised over the emulator (mean $\boldsymbol{\mu}$,
+covariance $\boldsymbol{\Sigma}$), is exact:
+
+$$
+\ln L(\boldsymbol{\theta}) = -\frac{1}{2}\left[\mathbf{r}^\top(\mathbf{I} + \boldsymbol{\Sigma})^{-1}\mathbf{r}
++ \ln|\mathbf{I} + \boldsymbol{\Sigma}|\right] + \text{const}, \qquad \mathbf{r} = \mathbf{y} - \boldsymbol{\mu}(\boldsymbol{\theta}).
+$$
+
+With one GP per compressed number, $\boldsymbol{\Sigma}$ is diagonal. If the emulator predicts
+something that is compressed afterwards (the band powers of KiDS-450), it is
+$\mathbf{b}\,\mathrm{diag}(\sigma^2)\,\mathbf{b}^\top$. With the mean of the emulator alone, or the exact
+model, $\boldsymbol{\Sigma} = 0$. The parts of the model that are linear in their parameters (the
+light-curve terms of JLA, the noise of KiDS-450) are compressed once and never emulated.
+emcee samples the posterior, all walkers at once.
+
+## Evidence
+
+From the samples of the posterior and their unnormalised log-posterior, MCEvidence
+(Heavens et al. 2017) estimates the density of the samples near each one from the distance
+to its $k$-th nearest neighbour, in whitened coordinates, and so the evidence:
+
+$$
+\hat{Z}_k = \frac{\sum_j w_j}{S k + 1} \sum_j \frac{V_{j,k}\, L(\boldsymbol{\theta}_j)\pi(\boldsymbol{\theta}_j)}{w_j}\,|\mathbf{C}|^{1/2},
+\qquad V_{j,k} = \frac{\pi^{d/2} D_{j,k}^d}{\Gamma(1 + d/2)}.
+$$
+
+With `split=True`, the neighbours of half of the samples are looked for in the other half:
+neighbours within one set tend to be mutual, which makes the estimate noisier. Identical
+samples, such as the repeated points of rejected moves of MCMC, are merged into one sample
+with their total weight. `emumoped.log_evidence` rewrites the algorithm of
+[MCEvidence](https://github.com/yabebalFantaye/MCEvidence) (MIT licence).

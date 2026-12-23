@@ -1,0 +1,63 @@
+---
+title: "Posterior"
+pagetitle: "Posterior · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.Posterior`]{.em-path}
+
+```python
+Posterior(prior: Prior, data: np.ndarray, model: Callable, label: str = '')
+```
+
+The posterior of compressed data: a prior times their likelihood.
+
+
+::: {.callout-tip title="Example"}
+```python
+def model(theta):                      # emulated part + exact cheap part
+    mean, var = emulator.predict(theta[:, :2])
+    return mean + theta[:, 2:] @ cheap_vectors.T, var
+
+posterior = emumoped.Posterior(prior, compression.data, model, "emulator")
+chain = emumoped.sample(posterior, start=best_fit)
+```
+:::
+
+
+### <span class="em-kind em-attr">attr</span> prior {#prior}
+
+[`Prior`]{.em-ptype}
+
+The prior of the parameters.
+
+
+### <span class="em-kind em-attr">attr</span> data {#data}
+
+[`np.ndarray`]{.em-ptype}
+
+The compressed data, of shape `(p,)`.
+
+
+### <span class="em-kind em-attr">attr</span> model {#model}
+
+[`Callable`]{.em-ptype}
+
+Function of points of shape `(n, p)` returning the model of the compressed
+data, of shape `(n, p)`, and its variance (or `None`).
+
+
+### <span class="em-kind em-attr">attr</span> label {#label}
+
+[`str`]{.em-ptype}
+
+Name of the posterior, for figures and logs.
+
+
+### <span class="em-kind em-meth">meth</span> log_prob {#log_prob}
+
+```python
+log_prob(theta: ArrayLike) -> np.ndarray
+```
+
+Log-posterior, up to a constant, of points of shape `(n, p)`; `-inf` outside the prior.

@@ -1,0 +1,87 @@
+---
+title: "log_evidence"
+pagetitle: "log_evidence · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.log_evidence`]{.em-path}
+
+```python
+log_evidence(
+    samples: ArrayLike,
+    log_target: ArrayLike,
+    weights: ArrayLike | None = None,
+    k_max: int = 3,
+    split: bool = False,
+    seed: int | None = 0,
+) -> Evidence
+```
+
+The evidence from samples of a posterior and their unnormalised log-posterior.
+
+Identical samples, such as the repeated points of the rejected moves of MCMC, are
+merged into one sample with their total weight.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`samples`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+Samples of the posterior, of shape `(n, d)`, after burn-in and thinning.
+:::
+
+::: {.em-param}
+[`log_target`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+$\ln[L(\boldsymbol{\theta})\pi(\boldsymbol{\theta})]$ at each sample, with the
+prior $\pi$ normalised; for a uniform prior of volume $V$, the log-likelihood
+minus $\ln V$.
+:::
+
+::: {.em-param}
+[`weights`]{.em-pname} [`ArrayLike | None`]{.em-ptype} [`= None`]{.em-pdefault}
+
+Weight of each sample; equal weights by default.
+:::
+
+::: {.em-param}
+[`k_max`]{.em-pname} [`int`]{.em-ptype} [`= 3`]{.em-pdefault}
+
+Largest number of neighbours.
+:::
+
+::: {.em-param}
+[`split`]{.em-pname} [`bool`]{.em-ptype} [`= False`]{.em-pdefault}
+
+Look for the neighbours of half of the samples in the other half.
+:::
+
+::: {.em-param}
+[`seed`]{.em-pname} [`int | None`]{.em-ptype} [`= 0`]{.em-pdefault}
+
+Seed of the split into two halves.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`Evidence`]{.em-ptype}
+
+The log-evidence for $k = 1, \ldots, k_\mathrm{max}$.
+:::
+
+:::
+
+
+::: {.callout-tip title="Example"}
+```python
+result = emumoped.log_evidence(chain.samples, chain.log_prob)   # if log_prob is ln(L pi)
+result.value
+```
+:::

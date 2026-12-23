@@ -1,0 +1,160 @@
+---
+title: "Compression"
+pagetitle: "Compression · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.Compression`]{.em-path}
+
+```python
+Compression(
+    names: list[str],
+    vectors: np.ndarray,
+    data: np.ndarray,
+    fiducial: np.ndarray,
+    info: dict = dict(),
+)
+```
+
+The MOPED vectors and the compressed data.
+
+
+### <span class="em-kind em-attr">attr</span> names {#names}
+
+[`list[str]`]{.em-ptype}
+
+Names of the parameters, one per vector.
+
+
+### <span class="em-kind em-attr">attr</span> vectors {#vectors}
+
+[`np.ndarray`]{.em-ptype}
+
+The MOPED vectors, of shape `(p, n_data)`.
+
+
+### <span class="em-kind em-attr">attr</span> data {#data}
+
+[`np.ndarray`]{.em-ptype}
+
+The compressed data $y_\alpha$, of shape `(p,)`.
+
+
+### <span class="em-kind em-attr">attr</span> fiducial {#fiducial}
+
+[`np.ndarray`]{.em-ptype}
+
+The point where the gradients were taken.
+
+
+### <span class="em-kind em-attr">attr</span> info {#info}
+
+[`dict`]{.em-ptype}
+
+Anything else worth keeping, such as where the data come from.
+
+
+### <span class="em-kind em-meth">meth</span> build {#build}
+
+```python
+build(
+    model: Callable,
+    data: ArrayLike,
+    covariance: ArrayLike,
+    fiducial: ArrayLike,
+    names: list[str],
+    step: ArrayLike = 0.0001,
+) -> Compression
+```
+
+Compress data with the gradients of a model at a fiducial point.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`model`]{.em-pname} [`Callable`]{.em-ptype}
+
+Function of the parameters, returning the model of the data.
+:::
+
+::: {.em-param}
+[`data`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+The data, of shape `(n_data,)`.
+:::
+
+::: {.em-param}
+[`covariance`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+Their covariance, of shape `(n_data, n_data)`.
+:::
+
+::: {.em-param}
+[`fiducial`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+The point where the gradients are taken, usually the maximum
+likelihood, of shape `(p,)`.
+:::
+
+::: {.em-param}
+[`names`]{.em-pname} [`list[str]`]{.em-ptype}
+
+Names of the parameters.
+:::
+
+::: {.em-param}
+[`step`]{.em-pname} [`ArrayLike`]{.em-ptype} [`= 0.0001`]{.em-pdefault}
+
+Step of the finite differences (a number, or one per parameter).
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`Compression`]{.em-ptype}
+
+The compression.
+:::
+
+:::
+
+
+::: {.callout-tip title="Example"}
+```python
+compression = emumoped.Compression.build(model, data, covariance, best_fit, names)
+compression.compress(model(theta))   # the compressed model at theta
+```
+:::
+
+
+### <span class="em-kind em-meth">meth</span> compress {#compress}
+
+```python
+compress(values: ArrayLike) -> np.ndarray
+```
+
+$\mathbf{b}_\alpha^\top \mathbf{v}$ for a vector, or for each row of a matrix.
+
+
+### <span class="em-kind em-meth">meth</span> save {#save}
+
+```python
+save(path: str | Path) -> None
+```
+
+Write the compression to a `.npz` file.
+
+
+### <span class="em-kind em-meth">meth</span> read {#read}
+
+```python
+read(path: str | Path) -> Compression
+```
+
+Read a compression written by `save`.

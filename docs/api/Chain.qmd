@@ -1,0 +1,90 @@
+---
+title: "Chain"
+pagetitle: "Chain · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.Chain`]{.em-path}
+
+```python
+Chain(
+    names: list[str],
+    samples: np.ndarray,
+    log_prob: np.ndarray,
+    label: str = '',
+    info: dict = dict(),
+)
+```
+
+Samples of a posterior, with their log-posterior.
+
+
+### <span class="em-kind em-attr">attr</span> names {#names}
+
+[`list[str]`]{.em-ptype}
+
+Names of the parameters, one per column of `samples`.
+
+
+### <span class="em-kind em-attr">attr</span> samples {#samples}
+
+[`np.ndarray`]{.em-ptype}
+
+The samples, of shape `(n, p)`.
+
+
+### <span class="em-kind em-attr">attr</span> log_prob {#log_prob}
+
+[`np.ndarray`]{.em-ptype}
+
+The log-posterior of each sample, up to a constant, of shape `(n,)`.
+
+
+### <span class="em-kind em-attr">attr</span> label {#label}
+
+[`str`]{.em-ptype}
+
+Name of the chain, for figures.
+
+
+### <span class="em-kind em-attr">attr</span> info {#info}
+
+[`dict`]{.em-ptype}
+
+How the chain was made: the sampler, its settings and the time taken.
+
+
+### <span class="em-kind em-meth">meth</span> mean {#mean}
+
+```python
+mean() -> np.ndarray
+```
+
+Mean of each parameter.
+
+
+### <span class="em-kind em-meth">meth</span> std {#std}
+
+```python
+std() -> np.ndarray
+```
+
+Standard deviation of each parameter.
+
+
+### <span class="em-kind em-meth">meth</span> save {#save}
+
+```python
+save(path: str | Path) -> None
+```
+
+Write the chain to a `.npz` file.
+
+
+### <span class="em-kind em-meth">meth</span> read {#read}
+
+```python
+read(path: str | Path) -> Chain
+```
+
+Read a chain written by `save`.

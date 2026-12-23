@@ -1,0 +1,90 @@
+---
+title: "API"
+toc: false
+---
+
+Everything a user calls, grouped by what it is for. Each page is made from the docstrings.
+
+```{=html}
+<label class="em-filter"><input type="search" placeholder="Filter: a name or a word, e.g. sample, gradient, prior" aria-label="Filter the API"><span class="em-count"></span></label>
+```
+
+::: {.em-api-group}
+## Compression
+
+MOPED: one number per parameter, with no loss of information at the fiducial point.
+
+::: {.em-api-list}
+
+[[class]{.em-kind .em-class}[Compression]{.em-card-name}[The MOPED vectors and the compressed data.]{.em-card-text}](Compression.qmd)
+
+[[func]{.em-kind .em-func}[moped_vectors]{.em-card-name}[The MOPED vectors from the gradients of the model.]{.em-card-text}](moped_vectors.qmd)
+
+:::
+:::
+
+::: {.em-api-group}
+## Emulators
+
+Gaussian Processes in JAX, one per output, trained on a Latin hypercube.
+
+::: {.em-api-list}
+
+[[func]{.em-kind .em-func}[latin_hypercube]{.em-card-name}[Points of a Latin hypercube, spread to fill the box.]{.em-card-text}](latin_hypercube.qmd)
+
+[[func]{.em-kind .em-func}[fit_gp]{.em-card-name}[Train a Gaussian Process on one output.]{.em-card-text}](fit_gp.qmd)
+
+[[class]{.em-kind .em-class}[GP]{.em-card-name}[A trained Gaussian Process for one output. Train one with `fit_gp`.]{.em-card-text}](GP.qmd)
+
+[[class]{.em-kind .em-class}[Emulator]{.em-card-name}[One Gaussian Process per output, on the same inputs.]{.em-card-text}](Emulator.qmd)
+
+:::
+:::
+
+::: {.em-api-group}
+## Inference
+
+The likelihood of compressed data, with or without the uncertainty of the emulator.
+
+::: {.em-api-list}
+
+[[class]{.em-kind .em-class}[Prior]{.em-card-name}[A product of one distribution per parameter.]{.em-card-text}](Prior.qmd)
+
+[[class]{.em-kind .em-class}[Posterior]{.em-card-name}[The posterior of compressed data: a prior times their likelihood.]{.em-card-text}](Posterior.qmd)
+
+[[func]{.em-kind .em-func}[log_likelihood]{.em-card-name}[Log-likelihood of compressed data, up to a constant; NumPy or JAX arrays.]{.em-card-text}](log_likelihood.qmd)
+
+[[func]{.em-kind .em-func}[sample]{.em-card-name}[Sample a posterior with emcee, all walkers at once.]{.em-card-text}](sample.qmd)
+
+[[class]{.em-kind .em-class}[Chain]{.em-card-name}[Samples of a posterior, with their log-posterior.]{.em-card-text}](Chain.qmd)
+
+:::
+:::
+
+::: {.em-api-group}
+## Evidence
+
+The Bayesian evidence from the samples of a posterior (MCEvidence).
+
+::: {.em-api-list}
+
+[[func]{.em-kind .em-func}[log_evidence]{.em-card-name}[The evidence from samples of a posterior and their unnormalised log-posterior.]{.em-card-text}](log_evidence.qmd)
+
+[[class]{.em-kind .em-class}[Evidence]{.em-card-name}[The log-evidence for each number of neighbours $k$.]{.em-card-text}](Evidence.qmd)
+
+:::
+:::
+
+::: {.em-api-group}
+## Settings
+
+How the Gaussian Processes are trained and the posterior sampled.
+
+::: {.em-api-list}
+
+[[class]{.em-kind .em-class}[GPSettings]{.em-card-name}[How a Gaussian Process is trained.]{.em-card-text}](GPSettings.qmd)
+
+[[class]{.em-kind .em-class}[SamplerSettings]{.em-card-name}[Settings of emcee.]{.em-card-text}](SamplerSettings.qmd)
+
+:::
+:::

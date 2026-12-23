@@ -1,0 +1,73 @@
+---
+title: "SamplerSettings"
+pagetitle: "SamplerSettings · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.SamplerSettings`]{.em-path}
+
+```python
+SamplerSettings(
+    steps: int = 5000,
+    walkers: int | None = None,
+    burn_in: float = 0.3,
+    spread: float = 0.001,
+    seed: int = 0,
+)
+```
+
+Settings of emcee.
+
+
+### <span class="em-kind em-attr">attr</span> steps {#steps}
+
+[`int`]{.em-ptype}
+
+Number of steps of each walker.
+
+
+### <span class="em-kind em-attr">attr</span> walkers {#walkers}
+
+[`int | None`]{.em-ptype}
+
+Number of walkers. `None` means four per parameter.
+
+
+### <span class="em-kind em-attr">attr</span> burn_in {#burn_in}
+
+[`float`]{.em-ptype}
+
+Fraction of the steps dropped at the start of each walker.
+
+
+### <span class="em-kind em-attr">attr</span> spread {#spread}
+
+[`float`]{.em-ptype}
+
+Size of the ball the walkers start in, relative to each parameter's
+scale (its standard deviation for a normal prior, its width for a uniform one).
+
+
+### <span class="em-kind em-attr">attr</span> seed {#seed}
+
+[`int`]{.em-ptype}
+
+Seed of the starting points and of emcee.
+
+
+### <span class="em-kind em-meth">meth</span> to_dict {#to_dict}
+
+```python
+to_dict() -> dict
+```
+
+Settings as a dictionary of plain values.
+
+
+### <span class="em-kind em-meth">meth</span> from_dict {#from_dict}
+
+```python
+from_dict(values: dict) -> SamplerSettings
+```
+
+Settings from a dictionary, with defaults for the names left out.

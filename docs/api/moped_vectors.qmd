@@ -1,0 +1,56 @@
+---
+title: "moped_vectors"
+pagetitle: "moped_vectors · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-func">func</span>]{.em-title-kind} [`emumoped.moped_vectors`]{.em-path}
+
+```python
+moped_vectors(gradients: ArrayLike, covariance: ArrayLike) -> np.ndarray
+```
+
+The MOPED vectors from the gradients of the model.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`gradients`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+$\boldsymbol{\mu}_{,\alpha}$, of shape `(p, n_data)`, one row per parameter.
+:::
+
+::: {.em-param}
+[`covariance`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+The covariance of the data, of shape `(n_data, n_data)`.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`np.ndarray`]{.em-ptype}
+
+The vectors $\mathbf{b}_\alpha$, of shape `(p, n_data)`.
+:::
+
+:::
+
+
+::: {.em-params}
+[Raises]{.em-params-title}
+
+::: {.em-param}
+[`ValueError`]{.em-ptype}
+
+If a gradient is (numerically) a combination of the ones before,
+so that its parameter cannot be compressed separately.
+:::
+
+:::

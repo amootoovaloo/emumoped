@@ -1,0 +1,101 @@
+---
+title: "Prior"
+pagetitle: "Prior · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.Prior`]{.em-path}
+
+```python
+Prior(parameters: dict[str, tuple[str, float, float]])
+```
+
+A product of one distribution per parameter.
+
+Each parameter maps to `("uniform", low, high)` or `("normal", mean, std)`, in
+the order of the columns of `theta`.
+
+
+::: {.callout-tip title="Example"}
+```python
+prior = emumoped.Prior({"omega_m": ("uniform", 0.0, 0.6), "M": ("normal", -19.0, 1.0)})
+prior.log_prob([[0.3, -19.1]])
+```
+:::
+
+
+### <span class="em-kind em-attr">attr</span> parameters {#parameters}
+
+[`dict[str, tuple[str, float, float]]`]{.em-ptype}
+
+The distribution of each parameter.
+
+
+### <span class="em-kind em-prop">prop</span> names {#names}
+
+Names of the parameters, in order.
+
+
+### <span class="em-kind em-prop">prop</span> n_dim {#n_dim}
+
+Number of parameters.
+
+
+### <span class="em-kind em-meth">meth</span> log_prob {#log_prob}
+
+```python
+log_prob(theta: ArrayLike) -> np.ndarray | float
+```
+
+Log of the prior density, normalised; `-inf` outside the support.
+
+
+::: {.em-params}
+[Parameters]{.em-params-title}
+
+::: {.em-param}
+[`theta`]{.em-pname} [`ArrayLike`]{.em-ptype}
+
+One point of shape `(n_dim,)`, or points of shape `(n, n_dim)`.
+:::
+
+:::
+
+
+::: {.em-params}
+[Returns]{.em-params-title}
+
+::: {.em-param}
+[`np.ndarray | float`]{.em-ptype}
+
+A float for one point, otherwise an array of shape `(n,)`.
+:::
+
+:::
+
+
+### <span class="em-kind em-meth">meth</span> sample {#sample}
+
+```python
+sample(n: int, seed: int | None = None) -> np.ndarray
+```
+
+Draw `n` points, of shape `(n, n_dim)`.
+
+
+### <span class="em-kind em-meth">meth</span> ranges {#ranges}
+
+```python
+ranges() -> dict[str, tuple[float, float]]
+```
+
+The low and high edges of the uniform parameters, for example to bound the smoothing of figures.
+
+
+### <span class="em-kind em-meth">meth</span> scale {#scale}
+
+```python
+scale() -> np.ndarray
+```
+
+A typical scale of each parameter: the width of a uniform, the std of a normal.

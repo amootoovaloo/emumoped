@@ -1,0 +1,39 @@
+---
+title: "Evidence"
+pagetitle: "Evidence · emumoped"
+toc-title: "On this page"
+---
+
+[<span class="em-kind em-class">class</span>]{.em-title-kind} [`emumoped.Evidence`]{.em-path}
+
+```python
+Evidence(log_z: np.ndarray, n_samples: int, split: bool)
+```
+
+The log-evidence for each number of neighbours $k$.
+
+
+### <span class="em-kind em-attr">attr</span> log_z {#log_z}
+
+[`np.ndarray`]{.em-ptype}
+
+$\ln \hat{Z}_k$ for $k = 1, \ldots, k_\mathrm{max}$.
+
+
+### <span class="em-kind em-attr">attr</span> n_samples {#n_samples}
+
+[`int`]{.em-ptype}
+
+Number of samples used.
+
+
+### <span class="em-kind em-attr">attr</span> split {#split}
+
+[`bool`]{.em-ptype}
+
+Whether the neighbours came from the other half of the chain.
+
+
+### <span class="em-kind em-prop">prop</span> value {#value}
+
+The estimate with the nearest neighbour ($k = 1$), the most accurate (Heavens et al. 2017).
