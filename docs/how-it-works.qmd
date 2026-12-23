@@ -109,5 +109,8 @@ $$
 With `split=True`, the neighbours of half of the samples are looked for in the other half:
 neighbours within one set tend to be mutual, which makes the estimate noisier. Identical
 samples, such as the repeated points of rejected moves of MCMC, are merged into one sample
-with their total weight. `emumoped.log_evidence` rewrites the algorithm of
+with their total weight. The samples must be nearly independent: samples of one walker a few
+steps apart lie close to each other, which raises the estimated density and so the evidence
+(by about 0.5 for a two-dimensional Gaussian). `Chain.independent` keeps those of each walker two
+autocorrelation times apart. `emumoped.log_evidence` rewrites the algorithm of
 [MCEvidence](https://github.com/yabebalFantaye/MCEvidence) (MIT licence).

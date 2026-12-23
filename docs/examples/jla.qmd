@@ -82,15 +82,16 @@ for name, label in (("simulator", "Exact model"), ("emulator_mean", "Emulator, m
     c = chains[name]
     s = c.info["settings"]
     ms = 1e3 * c.info["seconds"] / (s["steps"] * s["walkers"])
-    z = emumoped.log_evidence(c.samples[::2], c.log_prob[::2] - 0.5 * p * np.log(2 * np.pi), split=True)
+    z = summary["log_evidence"][name]  # from the independent samples of the full chain
     r_hat = max(summary["gelman_rubin"][name].values())
-    rows.append(f"| {label} | {ms:.2f} ms | {z.value:.2f} | {r_hat:.4f} |")
+    rows.append(f"| {label} | {ms:.2f} ms | {z:.2f} | {r_hat:.4f} |")
 print("\n".join(rows))
 ```
 
 $\hat{R}$ is the split Gelman–Rubin statistic of each parameter, with the walkers as the chains;
 the largest of the six is shown, and values below 1.01 mean the chains have converged. The
-evidence of the three agrees within the noise of the estimator. The emulator's marginalised uncertainty changes nothing here: its error is far
+evidence uses the samples of each walker two autocorrelation times apart, and that of the three
+agrees within the noise of the estimator. The emulator's marginalised uncertainty changes nothing here: its error is far
 below the noise.
 
 ## Run it

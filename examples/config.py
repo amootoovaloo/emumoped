@@ -88,7 +88,6 @@ class JLA:
         best_fit_evaluations: Largest number of evaluations of the search for the best fit.
         best_fit_tolerance: Tolerance of that search, on the parameters and on the log-posterior.
         hubble: $H_0$ in km/s/Mpc; its value is absorbed by $M$.
-        evidence_thin: Every how many samples MCEvidence uses.
     """
 
     names: tuple[str, ...] = ("omega_m", "w0", "M", "delta_M", "alpha", "beta")
@@ -115,7 +114,6 @@ class JLA:
     best_fit_evaluations: int = 4000
     best_fit_tolerance: float = 1e-8
     hubble: float = 70.0
-    evidence_thin: int = 10
 
 
 @dataclass(frozen=True)

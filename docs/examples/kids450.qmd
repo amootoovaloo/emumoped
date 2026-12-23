@@ -126,8 +126,8 @@ else:
             s8_cell = f"{mean:.3f} ± {np.sqrt(np.average((s8[name] - mean) ** 2, weights=weights)):.3f}"
         else:
             s8_cell = "–"
-        z = emumoped.log_evidence(c.samples, c.log_prob - 0.5 * p * np.log(2 * np.pi), c.weights, split=True)
-        rows.append(f"| {label} | {s8_cell} | {ms:.1f} ms | {z.value:.2f} | {convergence} |")
+        z = summary["log_evidence"].get(name, float("nan"))
+        rows.append(f"| {label} | {s8_cell} | {ms:.1f} ms | {z:.2f} | {convergence} |")
     print("\n".join(rows))
 ```
 
@@ -136,7 +136,10 @@ computes it at `{python} f"{config.kids.s8_samples:,}"` samples of each chain. T
 evaluation of the exact model is CLASS on `{python} config.kids.processes` processes. The
 emulator chains have converged when $\hat{R}$, the split Gelman–Rubin statistic with the walkers
 as the chains (the largest of the 11 parameters), is below 1.01; the exact model, when most of
-its samples are effective.
+its samples are effective. The evidence of the emulator is that of MCEvidence, from samples two
+autocorrelation times apart; that of the exact model follows from the importance weights, as
+$Z_\mathrm{exact}/Z_\mathrm{emulator}$ is the mean of $L_\mathrm{exact}/L_\mathrm{emulator}$ over the
+emulator's samples.
 
 ## Run it
 

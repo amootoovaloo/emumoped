@@ -117,12 +117,14 @@ print(f"effective sample size: {check.effective_sample_size():.0f} of {len(check
 print(f"mean: {np.round(check.mean(), 4)}")
 ```
 
-**4. The evidence**, from each chain (MCEvidence), with the constant of the likelihood:
+**4. The evidence**, from each chain (MCEvidence), with the constant of the likelihood, on
+samples far enough apart to be independent:
 
 ```{python}
 constant = 1.5 * np.log(2 * np.pi)  # p/2 ln 2 pi, for p = 3 compressed numbers
 for name, c in chains.items():
-    z = emumoped.log_evidence(c.samples[::5], c.log_prob[::5] - constant)
+    independent = c.independent()  # samples two autocorrelation times apart
+    z = emumoped.log_evidence(independent.samples, independent.log_prob - constant)
     print(f"{name}: ln Z = {z.value:.3f}")
 ```
 

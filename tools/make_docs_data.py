@@ -16,10 +16,11 @@ import sys
 
 import numpy as np
 
-from emumoped import Chain, Compression, Emulator
+from emumoped import Chain, Compression, Emulator, log_evidence
 from emumoped.logs import enable_logging
 from examples.config import config
 from examples.kids450.emulate import emulator_errors
+from examples.kids450.evidence import log_evidence_ratio
 from examples.kids450.sample import chain_names as kids_chains
 
 log = logging.getLogger(__name__)
@@ -36,21 +37,29 @@ def thinned(chain: Chain) -> Chain:
                  {**chain.info, "thinned": thin}, weights)  # fmt: skip
 
 
+def evidence(chain: Chain) -> float:
+    """MCEvidence of a chain of `emumoped.sample`, from its independent samples, with the constant of L."""
+    independent = chain.independent()
+    constant = 0.5 * len(chain.names) * np.log(2 * np.pi)
+    return log_evidence(independent.samples, independent.log_prob - constant, split=True).value
+
+
 def copy_jla() -> dict[str, Chain]:
     """The three JLA chains, thinned, and the summary of the emulator."""
     runs, out = config.paths.jla_runs, config.paths.root / "docs" / "data" / "jla"
     out.mkdir(parents=True, exist_ok=True)
-    chains, r_hat = {}, {}
+    chains, r_hat, z = {}, {}, {}
     for name in chain_names:
         full = Chain.read(runs / f"{name}.npz")
-        r_hat[name] = full.gelman_rubin()
+        r_hat[name], z[name] = full.gelman_rubin(), evidence(full)
         chains[name] = thinned(full)
         chains[name].save(out / f"{name}.npz")
     emulator = Emulator.read(runs / "emulator.npz")
     with np.load(runs / "training.npz") as f:
         summary = {"training_points": int(len(f["x_train"])), "test_points": int(len(f["x_test"])),
                    "model_seconds": float(f["model_seconds"]), "mean": emulator.info.get("mean"),
-                   "largest_test_error": emulator.info.get("largest_test_error"), "gelman_rubin": r_hat}  # fmt: skip
+                   "largest_test_error": emulator.info.get("largest_test_error"), "gelman_rubin": r_hat,
+                   "log_evidence": z}  # fmt: skip
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     log.info("wrote the JLA data of the documentation to %s", out)
     return chains
@@ -68,16 +77,20 @@ def copy_kids() -> None:
                    "mean": emulator.info.get("mean"), "errors": errors}  # fmt: skip
     with np.load(runs / "best_fit.npz") as f:
         summary["best_fit"] = dict(zip([str(n) for n in f["names"]], f["best_fit"].tolist()))
-    summary["gelman_rubin"], summary["effective_sample_size"] = {}, {}
-    for name in kids_chains:
-        if (runs / f"{name}.npz").exists():
-            full = Chain.read(runs / f"{name}.npz")
-            if full.weights is None:
-                summary["gelman_rubin"][name] = full.gelman_rubin()
-                thinned(full).save(out / f"{name}.npz")
-            else:  # the importance samples: a few thousand already
-                summary["effective_sample_size"][name] = full.effective_sample_size()
-                full.save(out / f"{name}.npz")
+    summary["gelman_rubin"], summary["effective_sample_size"], summary["log_evidence"] = {}, {}, {}
+    full_chains = {n: Chain.read(runs / f"{n}.npz") for n in kids_chains if (runs / f"{n}.npz").exists()}
+    for name, full in full_chains.items():
+        if full.weights is None:
+            summary["gelman_rubin"][name] = full.gelman_rubin()
+            summary["log_evidence"][name] = evidence(full)
+            thinned(full).save(out / f"{name}.npz")
+        else:  # the importance samples: a few thousand already
+            summary["effective_sample_size"][name] = full.effective_sample_size()
+            full.save(out / f"{name}.npz")
+    proposal = config.kids.importance_chain
+    if "exact_importance" in full_chains and proposal in full_chains:
+        ratio = log_evidence_ratio(full_chains["exact_importance"], full_chains[proposal])
+        summary["log_evidence"]["exact_importance"] = summary["log_evidence"][proposal] + ratio
         if (runs / f"{name}_s8.npy").exists():
             np.save(out / f"{name}_s8.npy", np.load(runs / f"{name}_s8.npy"))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
