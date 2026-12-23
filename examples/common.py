@@ -41,11 +41,11 @@ def comparison(chains: dict[str, Samples]) -> tuple[list[str], list[list[str]]]:
     columns = ["parameter"] + [titles[name] for name in chains]
     rows = []
     for i, p in enumerate(exact.names):
-        row = [p, f"{exact.mean()[i]:.4f} ± {exact.std()[i]:.4f}"]
+        row = [p, f"{exact.mean()[i]:.3f} ± {exact.std()[i]:.3f}"]
         for name, chain in chains.items():
             if name != "exact":
                 shift = (chain.mean()[i] - exact.mean()[i]) / exact.std()[i]
-                row.append(f"{chain.mean()[i]:.4f} ± {chain.std()[i]:.4f} ({shift:+.2f}σ)")
+                row.append(f"{chain.mean()[i]:.3f} ± {chain.std()[i]:.3f} ({shift:+.3f}σ)")
         rows.append(row)
     return columns, rows
 

@@ -66,8 +66,8 @@ light_and_dark(lambda: triangle(chains["exact"], [chains["emulator_marginal"]], 
 #| output: asis
 print("| | Time per evaluation | $\\ln Z$ | Largest $\\hat{R}$ |\n|---|--:|--:|--:|")
 for name, entry in summary["chains"].items():
-    print(f"| {titles[name]} | {1e3 * entry['seconds_per_evaluation']:.2f} ms | {entry['log_evidence']:.2f} "
-          f"| {largest(entry['gelman_rubin']):.4f} |")
+    print(f"| {titles[name]} | {1e3 * entry['seconds_per_evaluation']:.3f} ms | {entry['log_evidence']:.3f} "
+          f"| {largest(entry['gelman_rubin']):.3f} |")
 ```
 
 $\hat{R}$ is the split Gelman–Rubin statistic of each parameter, with the walkers as the chains;

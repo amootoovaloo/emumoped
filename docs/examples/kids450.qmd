@@ -114,7 +114,7 @@ else:
     print("| | $S_8$ | $\\ln Z$ | Time per evaluation |\n|---|--:|--:|--:|")
     for name, entry in summary["chains"].items():
         s8 = f"{plane[name].mean()[1]:.3f} ± {plane[name].std()[1]:.3f}" if name in plane else "–"
-        print(f"| {titles[name]} | {s8} | {entry['log_evidence']:.2f} | {1e3 * entry['seconds_per_evaluation']:.1f} ms |")
+        print(f"| {titles[name]} | {s8} | {entry['log_evidence']:.3f} | {1e3 * entry['seconds_per_evaluation']:.3f} ms |")
     r_hat = largest(summary["chains"]["emulator_mean"]["gelman_rubin"])
     effective = summary["chains"]["exact"]["effective_sample_size"] / len(chains["exact"])
 ```
@@ -127,7 +127,7 @@ $L_\mathrm{exact}/L_\mathrm{emulator}$ over the emulator's samples. The time per
 exact model is the wall time of CLASS, on `{python} config.kids.processes` processes.
 
 The chain of the emulator has converged: the split Gelman–Rubin $\hat{R}$, with the walkers as the
-chains, is at most `{python} f"{r_hat:.4f}"` over the 11 parameters (below 1.01 is converged). The
+chains, is at most `{python} f"{r_hat:.3f}"` over the 11 parameters (below 1.01 is converged). The
 weights of the importance sampling are nearly equal: the effective sample size,
 [$N_\mathrm{eff}$](../how-it-works.qmd#checking-with-the-exact-model), is
 `{python} f"{100 * effective:.0f}%"` of the samples, so the emulator's posterior is that of CLASS.
