@@ -1,6 +1,6 @@
-# emumoped
+<p align="center"><img src="docs/assets/emumoped-banner.png" alt="emumoped"></p>
 
-**Gaussian Process emulators of MOPED-compressed data, for fast parameter inference**
+<p align="center"><b>Gaussian Process emulators of MOPED-compressed data, for fast parameter inference</b></p>
 
 [![arXiv](https://img.shields.io/badge/arXiv-2005.06551-red)](https://arxiv.org/abs/2005.06551)
 [![License](https://img.shields.io/github/license/amootoovaloo/emumoped)](LICENSE)

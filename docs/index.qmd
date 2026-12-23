@@ -10,7 +10,8 @@ body-classes: em-cover
 <section class="em-landing">
   <div class="em-aurora"></div>
   <div class="em-left">
-    <div class="em-brand" role="heading" aria-level="1"><span>emumoped</span></div>
+    <div class="visually-hidden" role="heading" aria-level="1">emumoped</div>
+    <img class="em-lockup" src="assets/emumoped-lockup-1200.png" alt="emumoped">
     <p class="em-tagline">Gaussian Process emulators of MOPED-compressed data: parameter inference with an expensive model, tens of times faster, and the Bayesian evidence from the chains.</p>
     <nav class="em-pills">
       <a class="primary" href="get-started.html">Get started</a>

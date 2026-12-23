@@ -87,7 +87,7 @@ div.sourceCode pre { padding: .9rem 1.1rem; }
   font-size: clamp(3rem, 7vw, 6.2rem); line-height: 1;
   background: linear-gradient(90deg, #3fd5c4 0%, #ffc46b 55%, #ff7a8a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .em-lockup { display: block; width: 100%; max-width: 36rem; height: auto; margin: 0 0 1.6rem -1.2%;
-  filter: drop-shadow(0 0 28px rgba(255, 189, 87, .18)); }
+  filter: drop-shadow(0 0 28px rgba(63, 213, 196, .18)); }
 .em-tagline { font-size: clamp(1.05rem, 1.55vw, 1.4rem); line-height: 1.6; color: #dfe9e7; max-width: 36rem; margin: 0 0 2.2rem; }
 .em-pills { display: flex; flex-wrap: wrap; gap: .8rem; }
 .em-pills a { white-space: nowrap; padding: .65rem 1.3rem; border-radius: 999px; border: 1.5px solid rgba(223, 227, 243, .55); color: #f2f4fb;
@@ -218,3 +218,6 @@ body.quarto-dark .panel-tabset .nav-tabs .nav-link.active { color: #eceef6; bord
 .em-cover-figure { display: block; width: 100%; max-width: 44rem; height: auto; margin: 0 auto;
   filter: drop-shadow(0 0 32px rgba(63, 213, 196, .18)); }
 .em-cover-caption { text-align: center; color: #b3c4c1; font-size: .9rem; margin-top: .6rem; }
+
+/* the wordmark in the navbar, at a readable size */
+.navbar-brand img.navbar-logo, .navbar-logo { height: 34px !important; max-height: 34px !important; width: auto; }

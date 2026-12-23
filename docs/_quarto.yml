@@ -15,13 +15,16 @@ website:
   title: "emumoped"
   site-url: "https://amootoovaloo.github.io/emumoped/"
   repo-url: "https://github.com/amootoovaloo/emumoped"
+  favicon: assets/favicon.png
   page-navigation: true
   back-to-top-navigation: true
   search:
     location: navbar
     type: overlay
   navbar:
-    title: "emumoped"
+    logo: assets/emumoped-lockup-1200.png
+    logo-alt: emumoped
+    title: false
     background: primary
     left:
       - text: Get started
