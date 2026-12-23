@@ -4,7 +4,7 @@
 // Everything is computed here: a Gaussian Process on the points drawn, and the contours of a
 // curved posterior. It pauses off-screen, and shows its last frame if motion is reduced.
 
-const colours = { // one light palette, for the light and the dark theme of the page alike
+const palette = { // one light palette, for the light and the dark theme of the page alike
   paper: "#fdfcf9",
   paperEdge: "#f2f0ea",
   teal: "#0f9d8a",
@@ -92,8 +92,10 @@ const walkers = Array.from({ length: 90 }, () => {
 });
 
 // --- drawing --------------------------------------------------------------------------------
-export function mount(canvas, still = null) {
-  // still: draw only the frame at that time, in seconds (also when motion is reduced)
+export function mount(canvas, still = null, changes = {}) {
+  // still: draw only the frame at that time, in seconds (also when motion is reduced);
+  // changes: colours to replace, such as { paper: "#ffffff", paperEdge: "#ffffff" } for a white page
+  const colours = { ...palette, ...changes };
   const context = canvas.getContext("2d");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let width = 0, height = 0, visible = true, start = performance.now(), paused = 0, shown = -1;
