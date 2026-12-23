@@ -4,13 +4,17 @@
 // Everything is computed here: a Gaussian Process on the points drawn, and the contours of a
 // curved posterior. It pauses off-screen, and shows its last frame if motion is reduced.
 
-const colours = {
-  ink: "#0b0e0f",
-  teal: "#3fd5c4",
-  tealDeep: "#0f9d8a",
-  amber: "#f2a541",
-  text: "rgba(236, 240, 238, 0.86)",
-  faint: "rgba(236, 240, 238, 0.10)",
+const colours = { // one light palette, for the light and the dark theme of the page alike
+  paper: "#fdfcf9",
+  paperEdge: "#f2f0ea",
+  teal: "#0f9d8a",
+  amber: "#e08a12",
+  text: "#2a3230",
+  dots: "rgba(42, 50, 48, 0.55)",
+  band: "rgba(15, 157, 138, 0.14)",
+  outer: "rgba(15, 157, 138, 0.22)",
+  inner: "rgba(15, 157, 138, 0.55)",
+  dashed: "#1c2321",
 };
 const loop = 12.4; // seconds
 const beats = { compress: [0, 3.6], emulate: [3.6, 7.9], sample: [7.9, 12.0] };
@@ -140,14 +144,14 @@ export function mount(canvas, still = null) {
       const x = b.x(d.x) + (beadX(d.bead) - b.x(d.x)) * q;
       const y = b.y(d.y) + (beadY - b.y(d.y)) * q;
       context.globalAlpha = fade * (1 - q) * 0.75;
-      context.fillStyle = colours.text;
+      context.fillStyle = colours.dots;
       context.beginPath(); context.arc(x, y, Math.max(1.4, height * 0.007), 0, 2 * Math.PI); context.fill();
     }
     context.globalAlpha = 1;
     const per = dots.length / beads;
     gathered.forEach((g, i) => {
       const s = smooth(g / per);
-      if (s > 0.01) glow(beadX(i), beadY, height * 0.03 * (0.4 + 0.6 * s), colours.teal, 18 * s * fade);
+      if (s > 0.01) glow(beadX(i), beadY, height * 0.03 * (0.4 + 0.6 * s), colours.teal, 10 * s * fade);
     });
     caption([["N"], " noisy data → ", ["p"], " numbers, one per parameter (", ["N"], " ≫ ", ["p"], ")"],
             fade * smooth((p - 0.35) * 4));
@@ -170,15 +174,15 @@ export function mount(canvas, still = null) {
     const from = states[n], to = states[Math.min(n + 1, states.length - 1)];
     const now = grid.map((x, i) => [x, from[i][0] + (to[i][0] - from[i][0]) * f, from[i][1] + (to[i][1] - from[i][1]) * f]);
     context.globalAlpha = fade;
-    context.fillStyle = "rgba(63, 213, 196, 0.16)"; // the band: two standard deviations
+    context.fillStyle = colours.band; // the band: two standard deviations
     context.beginPath();
     now.forEach(([x, m, s], i) => (i ? context.lineTo(b.x(x), b.y(m + 2 * s * 0.4)) : context.moveTo(b.x(x), b.y(m + 2 * s * 0.4))));
     for (let i = now.length - 1; i >= 0; i--) context.lineTo(b.x(now[i][0]), b.y(now[i][1] - 2 * now[i][2] * 0.4));
     context.fill();
-    curve(now.map(([x, m]) => [x, m]), b, colours.teal, Math.max(2, height * 0.009), 14);
+    curve(now.map(([x, m]) => [x, m]), b, colours.teal, Math.max(2, height * 0.009), 6);
     runs.forEach((x, i) => {
       const a = smooth(progress - i);
-      if (a > 0) glow(b.x(x), b.y(truth(x)), height * 0.016 * a, colours.amber, 12 * a);
+      if (a > 0) glow(b.x(x), b.y(truth(x)), height * 0.016 * a, colours.amber, 6 * a);
     });
     context.globalAlpha = 1;
     caption(["a few hundred runs of the model → a Gaussian Process"], fade * smooth((p - 0.1) * 4));
@@ -197,21 +201,21 @@ export function mount(canvas, still = null) {
     const b2 = { x: (u) => width / 2 + (u - (x0 + x1) / 2) * unit, y: (v) => (top + bottom) / 2 - (v - (y0 + y1) / 2) * unit };
     const settle = ease(p * 1.6);
     context.globalAlpha = fade * smooth((p - 0.3) * 3);
-    context.fillStyle = "rgba(15, 157, 138, 0.35)"; path(levels[0], b2); context.fill();
-    context.fillStyle = "rgba(15, 157, 138, 0.75)"; path(levels[1], b2); context.fill();
+    context.fillStyle = colours.outer; path(levels[0], b2); context.fill();
+    context.fillStyle = colours.inner; path(levels[1], b2); context.fill();
     for (const w of walkers) {
       const q = ease((settle - w.delay) / (1 - w.delay));
       const wobble = 0.05 * (1 - q) * Math.sin(p * 30 + w.jitter);
       const x = w.start[0] + (w.target[0] - w.start[0]) * q + wobble;
       const y = w.start[1] + (w.target[1] - w.start[1]) * q - wobble;
       context.globalAlpha = fade * (1 - 0.6 * smooth((p - 0.55) * 3));
-      glow(b2.x(x), b2.y(y), Math.max(1.6, height * 0.008), colours.amber, 6);
+      glow(b2.x(x), b2.y(y), Math.max(1.6, height * 0.008), colours.amber, 3);
     }
     const draw = smooth((p - 0.55) * 2.6); // the exact posterior, dashed, drawn on top
     if (draw > 0) {
       context.save();
       context.globalAlpha = fade;
-      context.strokeStyle = colours.text; context.lineWidth = 1.6; context.setLineDash([6, 5]);
+      context.strokeStyle = colours.dashed; context.lineWidth = 1.6; context.setLineDash([6, 5]);
       for (const level of levels) {
         const k = Math.max(2, Math.round(level.length * draw));
         context.beginPath();
@@ -227,7 +231,7 @@ export function mount(canvas, still = null) {
   function frame(t) {
     context.clearRect(0, 0, width, height);
     const background = context.createLinearGradient(0, 0, width, height);
-    background.addColorStop(0, "#0d1716"); background.addColorStop(1, colours.ink);
+    background.addColorStop(0, colours.paper); background.addColorStop(1, colours.paperEdge);
     context.fillStyle = background; context.fillRect(0, 0, width, height);
     const fadeIn = (beat, edge = 0.35) => {
       const [a, b] = beats[beat];

@@ -174,7 +174,7 @@ body.quarto-dark .panel-tabset .nav-tabs .nav-link.active { color: #eceef6; bord
   /* the animation (16:10, about 62% of the row) as tall as the screen leaves: below the navbar and the lead */
   max-width: calc((100vh - 13rem) * 2.6 + 1.4rem); }
 canvas.em-cover { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 22px;
-  box-shadow: 0 24px 60px rgba(7, 9, 11, .18); }
+  border: 1px solid var(--bs-border-color); box-shadow: 0 18px 48px var(--em-glow); }
 .em-showcase .em-steps { grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); gap: .8rem; margin: 0; }
 .em-showcase .em-steps a { display: grid; grid-template-columns: 2.2rem 1fr; column-gap: .8rem; align-content: center;
   padding: .8rem 1rem; opacity: .62; }
